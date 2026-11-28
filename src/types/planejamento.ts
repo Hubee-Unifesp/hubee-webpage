@@ -98,3 +98,13 @@ export interface ParcelaPayload {
   paidBy: string | null;
   paymentMethod: string | null;
 }
+
+export interface SugestaoDespesa {
+  description: string;
+  group: GrupoDespesa;
+  category: string;
+  quantity: number;
+  unitPrice: number;
+  notes: string | null;
+  reason: string;
+}

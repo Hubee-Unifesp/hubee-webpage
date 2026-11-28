@@ -7,6 +7,7 @@ import {
 import { parseApiError } from "@/lib/api/errors";
 import {
   createDespesa,
+  createDespesasEmLote,
   deleteDespesa,
   getDespesas,
   getPlanejamentoEvento,
@@ -99,6 +100,15 @@ export function usePlanejamentoEvento(eventoId: string) {
     [eventoId, atualizarDespesas],
   );
 
+  const criarDespesasEmLote = useCallback(
+    async (payloads: DespesaPlanejamentoPayload[]) => {
+      const criadas = await createDespesasEmLote(eventoId, payloads);
+      atualizarDespesas((despesas) => [...despesas, ...criadas]);
+      return criadas;
+    },
+    [eventoId, atualizarDespesas],
+  );
+
   const editarDespesa = useCallback(
     async (id: string, payload: DespesaPlanejamentoPayload) => {
       substituir(await updateDespesa(eventoId, id, payload));
@@ -160,6 +170,7 @@ export function usePlanejamentoEvento(eventoId: string) {
     definirPublicoEsperado,
     tentarDeNovo,
     criarDespesa,
+    criarDespesasEmLote,
     editarDespesa,
     excluirDespesa,
     alterarNaLinha,
