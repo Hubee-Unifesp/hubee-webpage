@@ -2,13 +2,17 @@
 
 import { useMemo, useRef, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { ChevronRight, RotateCw } from "lucide-react";
 import { formatEventDate } from "@/components/home/events/format";
 import { useToast } from "@/components/toast";
+import { useAnalisePlanejamento } from "@/hooks/useAnalisePlanejamento";
 import { usePlanejamentoEvento } from "@/hooks/usePlanejamentoEvento";
 import { getApiErrorMessage } from "@/lib/api/errors";
 import { cn } from "@/lib/utils";
-import type { DespesaPlanejamento, DespesaPlanejamentoPayload, GrupoDespesa } from "@/types/planejamento";
+import type { AcaoInsight, DespesaPlanejamento, DespesaPlanejamentoPayload, GrupoDespesa } from "@/types/planejamento";
+import { AnalisePlanejamento } from "./analise-planejamento";
+import { assinaturaPlanejamento } from "./analise.data";
 import { CronogramaPagamentos } from "./cronograma-pagamentos";
 import { DespesaFormModal, type NovaDespesaContexto } from "./despesa-form-modal";
 import { DespesasLista, type AbaDespesas } from "./despesas-lista";
@@ -127,8 +131,11 @@ function PlanejamentoAviso({
 export function PlanejamentoEvento({ eventoId }: PlanejamentoEventoProps) {
   const toast = useToast();
   const planejamento = usePlanejamentoEvento(eventoId);
+  const analise = useAnalisePlanejamento(eventoId);
   const { dados, totais } = planejamento;
+  const router = useRouter();
   const listaRef = useRef<HTMLElement>(null);
+  const publicoRef = useRef<HTMLInputElement>(null);
   const [aba, setAba] = useState<AbaDespesas>("todos");
   const [filtro, setFiltro] = useState<FiltroDespesas>("todas");
   const [busca, setBusca] = useState("");
@@ -140,6 +147,10 @@ export function PlanejamentoEvento({ eventoId }: PlanejamentoEventoProps) {
   const [sugestoesAbertas, setSugestoesAbertas] = useState(false);
 
   const despesas = useMemo(() => dados?.despesas ?? [], [dados]);
+  const assinatura = useMemo(
+    () => assinaturaPlanejamento(despesas, dados?.lotes ?? [], dados?.evento.expectedAudience ?? null),
+    [despesas, dados],
+  );
   const categoriasExistentes = useMemo(() => [...new Set(despesas.map((despesa) => despesa.category))], [despesas]);
 
   if (planejamento.status === "carregando") return <PlanejamentoCarregando eventoId={eventoId} />;
@@ -205,6 +216,30 @@ export function PlanejamentoEvento({ eventoId }: PlanejamentoEventoProps) {
     setBusca("");
     setFiltro(novo);
     listaRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+
+  function executarAcao(acao: AcaoInsight) {
+    switch (acao.type) {
+      case "filter_not_quoted":
+        filtrarPendencias("sem-cotacao");
+        break;
+      case "filter_to_pay":
+        filtrarPendencias("a-pagar");
+        break;
+      case "edit_expense": {
+        const despesa = despesas.find((item) => item.id === acao.expenseId);
+        if (despesa) abrirEdicao(despesa);
+        break;
+      }
+      case "edit_lots":
+        router.push(`/meus-eventos/${eventoId}/editar?etapa=lotes`);
+        break;
+      case "edit_audience":
+        publicoRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+        publicoRef.current?.focus({ preventScroll: true });
+        publicoRef.current?.select();
+        break;
+    }
   }
 
   async function definirEsperado(publico: number) {
@@ -285,9 +320,18 @@ export function PlanejamentoEvento({ eventoId }: PlanejamentoEventoProps) {
                   publicoEsperado={evento.expectedAudience}
                   onPublicoChange={planejamento.setPublicoSimulado}
                   onDefinirEsperado={definirEsperado}
+                  campoPublicoRef={publicoRef}
                 />
               </div>
               <DestinoDinheiro despesas={despesas} totais={totais} onFiltrar={filtrarPendencias} />
+              <AnalisePlanejamento
+                className="lg:col-span-3"
+                estado={analise.estado}
+                onAnalisar={analise.analisar}
+                despesas={despesas}
+                assinatura={assinatura}
+                onAcao={executarAcao}
+              />
               <DespesasLista
                 ref={listaRef}
                 className="lg:col-span-3"

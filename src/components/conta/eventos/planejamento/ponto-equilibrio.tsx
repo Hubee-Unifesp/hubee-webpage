@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useMemo } from "react";
+import { useId, useMemo, type Ref } from "react";
 import Link from "next/link";
 import { RotateCcw } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -17,6 +17,7 @@ interface PontoEquilibrioProps {
   publicoEsperado: number | null;
   onPublicoChange: (publico: number) => void;
   onDefinirEsperado: (publico: number) => Promise<void>;
+  campoPublicoRef?: Ref<HTMLInputElement>;
 }
 
 function arredondarEscala(valor: number): number {
@@ -53,6 +54,7 @@ export function PontoEquilibrio({
   publicoEsperado,
   onPublicoChange,
   onDefinirEsperado,
+  campoPublicoRef,
 }: PontoEquilibrioProps) {
   const sliderId = useId();
   const numeroId = useId();
@@ -210,6 +212,7 @@ export function PontoEquilibrio({
               Simular
             </label>
             <input
+              ref={campoPublicoRef}
               id={numeroId}
               type="number"
               min={0}
