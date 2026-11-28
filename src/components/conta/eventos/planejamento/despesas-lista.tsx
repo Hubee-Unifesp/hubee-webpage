@@ -1,7 +1,7 @@
 "use client";
 
 import { forwardRef } from "react";
-import { Check, MoreHorizontal, Pencil, Plus, Search, Trash2 } from "lucide-react";
+import { Check, MoreHorizontal, Pencil, Plus, Search, Sparkles, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -11,7 +11,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { cn } from "@/lib/utils";
 import type { DespesaPlanejamento, GrupoDespesa, TotaisDespesas } from "@/types/planejamento";
-import { botaoPrimarioClassName, botaoTextoClassName, painelClassName, textoSecundarioClassName } from "./estilos";
+import { botaoPrimarioClassName, botaoSecundarioClassName, botaoTextoClassName, painelClassName, textoSecundarioClassName } from "./estilos";
 import {
   agruparPorCategoria,
   contarPendencias,
@@ -35,6 +35,7 @@ interface DespesasListaProps {
   onFiltroChange: (filtro: FiltroDespesas) => void;
   onBuscaChange: (busca: string) => void;
   onAdicionar: (grupo: GrupoDespesa, categoria?: string) => void;
+  onSugerir: () => void;
   onEditar: (despesa: DespesaPlanejamento) => void;
   onExcluir: (despesa: DespesaPlanejamento) => void;
   onAlternarCotado: (id: string, quoted: boolean) => void;
@@ -95,6 +96,7 @@ export const DespesasLista = forwardRef<HTMLElement, DespesasListaProps>(functio
     onFiltroChange,
     onBuscaChange,
     onAdicionar,
+    onSugerir,
     onEditar,
     onExcluir,
     onAlternarCotado,
@@ -128,10 +130,16 @@ export const DespesasLista = forwardRef<HTMLElement, DespesasListaProps>(functio
             {totais.itens} itens no orçamento · {totais.cotados} cotados
           </p>
         </div>
-        <button type="button" onClick={() => onAdicionar(grupoParaAdicionar)} className={botaoPrimarioClassName}>
-          <Plus aria-hidden="true" className="size-4" />
-          Adicionar despesa
-        </button>
+        <div className="flex flex-wrap gap-2">
+          <button type="button" onClick={onSugerir} className={botaoSecundarioClassName}>
+            <Sparkles aria-hidden="true" className="size-4" />
+            Sugerir despesas com IA
+          </button>
+          <button type="button" onClick={() => onAdicionar(grupoParaAdicionar)} className={botaoPrimarioClassName}>
+            <Plus aria-hidden="true" className="size-4" />
+            Adicionar despesa
+          </button>
+        </div>
       </div>
 
       <div role="tablist" aria-label="Grupo de despesas" className="flex gap-5 overflow-x-auto overflow-y-hidden [scrollbar-width:none] border-b border-hubee-neutral-50 px-5 md:px-6 dark:border-white/10">
@@ -204,7 +212,24 @@ export const DespesasLista = forwardRef<HTMLElement, DespesasListaProps>(functio
         <span className="sr-only">Ações</span>
       </div>
 
-      {visiveis.length === 0 ? (
+      {despesas.length === 0 ? (
+        <div className="mx-5 flex flex-col items-center gap-3 rounded-lg border border-dashed border-hubee-neutral-200 px-4 py-10 text-center md:mx-6 dark:border-white/20">
+          <p className="text-sm font-semibold">O orçamento ainda está vazio.</p>
+          <p className={cn("max-w-md text-sm", textoSecundarioClassName)}>
+            A IA sugere as despesas mais comuns para este evento, e você escolhe o que entra.
+          </p>
+          <div className="flex flex-wrap justify-center gap-2">
+            <button type="button" onClick={onSugerir} className={botaoPrimarioClassName}>
+              <Sparkles aria-hidden="true" className="size-4" />
+              Comece com sugestões da IA
+            </button>
+            <button type="button" onClick={() => onAdicionar(grupoParaAdicionar)} className={botaoSecundarioClassName}>
+              <Plus aria-hidden="true" className="size-4" />
+              Adicionar manualmente
+            </button>
+          </div>
+        </div>
+      ) : visiveis.length === 0 ? (
         <div className="mx-5 flex flex-col items-center gap-2 rounded-lg border border-dashed border-hubee-neutral-200 px-4 py-8 text-center md:mx-6 dark:border-white/20">
           <p className="text-sm">
             {filtro === "a-pagar" ? "Tudo pago por aqui." : filtro === "sem-cotacao" ? "Todos os itens já foram cotados." : "Nenhuma despesa encontrada."}

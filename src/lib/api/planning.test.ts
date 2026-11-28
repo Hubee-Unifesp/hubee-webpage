@@ -13,6 +13,7 @@ vi.mock("./apiClient", () => ({
 
 import {
   createDespesa,
+  createDespesasEmLote,
   createParcela,
   deleteDespesa,
   deleteParcela,
@@ -156,5 +157,29 @@ describe("planning api", () => {
     await updatePublicoEsperado("e1", 320);
 
     expect(patchMock).toHaveBeenCalledWith("/events/e1", { expectedAudience: 320 });
+  });
+
+  it("cria várias despesas de uma vez pela rota de lote", async () => {
+    postMock.mockResolvedValue({ data: [apiDespesa, { ...apiDespesa, id: "d2" }] });
+    const payload = {
+      group: "fixed" as const,
+      category: "Estrutura",
+      description: "Som",
+      supplierId: null,
+      quantity: 2,
+      unitPrice: 750.5,
+      responsible: null,
+      quoted: false,
+      paymentStatus: "pendente" as const,
+      notes: null,
+    };
+
+    const criadas = await createDespesasEmLote("e1", [payload, payload]);
+
+    expect(postMock).toHaveBeenCalledWith("/events/e1/expenses/batch", { items: [payload, payload] });
+    expect(criadas.map((despesa) => [despesa.id, despesa.amount])).toEqual([
+      ["d1", 1501],
+      ["d2", 1501],
+    ]);
   });
 });

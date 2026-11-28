@@ -89,6 +89,14 @@ export async function createDespesa(
   return toDespesaPlanejamento(data);
 }
 
+export async function createDespesasEmLote(
+  eventoId: string,
+  items: DespesaPlanejamentoPayload[],
+): Promise<DespesaPlanejamento[]> {
+  const { data } = await apiClient.post<ApiDespesa[]>(`${despesasUrl(eventoId)}/batch`, { items });
+  return data.map(toDespesaPlanejamento);
+}
+
 export async function updateDespesa(
   eventoId: string,
   despesaId: string,

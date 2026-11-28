@@ -17,6 +17,7 @@ import { botaoPrimarioClassName, painelClassName, textoSecundarioClassName } fro
 import { ExcluirDespesaModal } from "./excluir-despesa-modal";
 import { formatarNumero, type FiltroDespesas } from "./planejamento.data";
 import { PontoEquilibrio } from "./ponto-equilibrio";
+import { SugestoesDespesasPainel } from "./sugestoes-despesas-painel";
 
 type VisaoPlanejamento = "orcamento" | "cronograma";
 
@@ -136,6 +137,7 @@ export function PlanejamentoEvento({ eventoId }: PlanejamentoEventoProps) {
   const [contexto, setContexto] = useState<NovaDespesaContexto>({ grupo: "fixed" });
   const [emExclusao, setEmExclusao] = useState<DespesaPlanejamento | null>(null);
   const [visao, setVisao] = useState<VisaoPlanejamento>("orcamento");
+  const [sugestoesAbertas, setSugestoesAbertas] = useState(false);
 
   const despesas = useMemo(() => dados?.despesas ?? [], [dados]);
   const categoriasExistentes = useMemo(() => [...new Set(despesas.map((despesa) => despesa.category))], [despesas]);
@@ -183,6 +185,19 @@ export function PlanejamentoEvento({ eventoId }: PlanejamentoEventoProps) {
       toast.success(`"${payload.description}" entrou no orçamento.`);
     }
     setFormAberto(false);
+  }
+
+  async function adicionarSugestoes(payloads: DespesaPlanejamentoPayload[]) {
+    try {
+      const criadas = await planejamento.criarDespesasEmLote(payloads);
+      toast.success(
+        criadas.length === 1 ? "1 despesa entrou no orçamento." : `${criadas.length} despesas entraram no orçamento.`,
+      );
+      setSugestoesAbertas(false);
+    } catch (error) {
+      toast.error(getApiErrorMessage(error, "Não foi possível adicionar as despesas sugeridas."));
+      throw error;
+    }
   }
 
   function filtrarPendencias(novo: FiltroDespesas) {
@@ -285,6 +300,7 @@ export function PlanejamentoEvento({ eventoId }: PlanejamentoEventoProps) {
                 onFiltroChange={setFiltro}
                 onBuscaChange={setBusca}
                 onAdicionar={abrirCriacao}
+                onSugerir={() => setSugestoesAbertas(true)}
                 onEditar={abrirEdicao}
                 onExcluir={setEmExclusao}
                 onAlternarCotado={(id, quoted) => alterarNaLinha(id, { quoted })}
@@ -307,6 +323,12 @@ export function PlanejamentoEvento({ eventoId }: PlanejamentoEventoProps) {
         fornecedores={dados.fornecedores}
         categoriasExistentes={categoriasExistentes}
         onSubmit={salvar}
+      />
+      <SugestoesDespesasPainel
+        eventoId={eventoId}
+        open={sugestoesAbertas}
+        onOpenChange={setSugestoesAbertas}
+        onAdicionar={adicionarSugestoes}
       />
       <ExcluirDespesaModal despesa={emExclusao} onClose={() => setEmExclusao(null)} onConfirm={excluir} />
     </div>
