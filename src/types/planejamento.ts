@@ -108,3 +108,24 @@ export interface SugestaoDespesa {
   notes: string | null;
   reason: string;
 }
+
+export type SeveridadeInsight = "critical" | "warning" | "info";
+
+export type TipoAcaoInsight = "filter_not_quoted" | "filter_to_pay" | "edit_expense" | "edit_lots" | "edit_audience";
+
+export interface AcaoInsight {
+  type: TipoAcaoInsight;
+  expenseId: string | null;
+}
+
+export interface InsightPlanejamento {
+  severity: SeveridadeInsight;
+  title: string;
+  detail: string;
+  action: AcaoInsight | null;
+}
+
+export interface AnalisePlanejamento {
+  insights: InsightPlanejamento[];
+  generatedAt: string;
+}

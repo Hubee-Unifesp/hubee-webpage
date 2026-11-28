@@ -6,6 +6,7 @@ const { postMock } = vi.hoisted(() => ({ postMock: vi.fn() }));
 vi.mock("./apiClient", () => ({ apiClient: { post: postMock } }));
 
 import {
+  getAnalisePlanejamento,
   getPlanningAiErrorMessage,
   getSugestoesDespesas,
   MENSAGEM_IA_INDISPONIVEL,
@@ -78,5 +79,23 @@ describe("planning ai api", () => {
       "A IA demorou demais para responder. Tente de novo.",
     );
     expect(getPlanningAiErrorMessage(new Error("x"), "sugestoes")).toBe(MENSAGEM_IA_INDISPONIVEL);
+  });
+
+  it("pede a análise do planejamento e normaliza a ação", async () => {
+    postMock.mockResolvedValue({
+      data: {
+        insights: [
+          { severity: "critical", title: "Break-even", detail: "Detalhe", action: { type: "edit_lots" } },
+          { severity: "info", title: "Tudo certo", detail: "Detalhe", action: null },
+        ],
+        generatedAt: "2026-11-28T14:05:00.000Z",
+      },
+    });
+
+    const analise = await getAnalisePlanejamento("e1");
+
+    expect(postMock).toHaveBeenCalledWith("/events/e1/planning/ai/review", {}, { timeout: PLANNING_AI_TIMEOUT_MS });
+    expect(analise.insights.map((insight) => insight.action)).toEqual([{ type: "edit_lots", expenseId: null }, null]);
+    expect(analise.generatedAt).toBe("2026-11-28T14:05:00.000Z");
   });
 });

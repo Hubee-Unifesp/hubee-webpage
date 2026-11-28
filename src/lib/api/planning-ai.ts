@@ -1,7 +1,7 @@
 import { isAxiosError } from "axios";
 import { apiClient } from "./apiClient";
 import { parseApiError } from "./errors";
-import type { SugestaoDespesa } from "@/types/planejamento";
+import type { AnalisePlanejamento, SugestaoDespesa } from "@/types/planejamento";
 
 export const PLANNING_AI_TIMEOUT_MS = 60_000;
 
@@ -26,6 +26,23 @@ export async function getSugestoesDespesas(eventoId: string, notes?: string): Pr
     notes: sugestao.notes ?? null,
     reason: sugestao.reason,
   }));
+}
+
+export async function getAnalisePlanejamento(eventoId: string): Promise<AnalisePlanejamento> {
+  const { data } = await apiClient.post<AnalisePlanejamento>(
+    `/events/${eventoId}/planning/ai/review`,
+    {},
+    { timeout: PLANNING_AI_TIMEOUT_MS },
+  );
+  return {
+    insights: data.insights.map((insight) => ({
+      severity: insight.severity,
+      title: insight.title,
+      detail: insight.detail,
+      action: insight.action ? { type: insight.action.type, expenseId: insight.action.expenseId ?? null } : null,
+    })),
+    generatedAt: data.generatedAt,
+  };
 }
 
 export type AcaoPlanejamentoIa = "sugestoes" | "analise";
