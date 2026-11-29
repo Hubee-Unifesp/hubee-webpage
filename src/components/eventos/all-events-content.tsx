@@ -271,7 +271,7 @@ export function AllEventsContent() {
             </div>
 
             {/* Barra de busca + modal de filtros */}
-            <div className="mt-6 flex w-full flex-col items-center [&_input]:h-14 [&_input]:text-base [&>form]:mt-0 [&>form]:max-w-2xl [&>form>button]:h-14">
+            <div className="mt-6 flex w-full flex-col items-center [&_input]:h-12 sm:[&_input]:h-14 [&_input]:text-base [&>form]:mt-0 [&>form]:max-w-2xl [&>form]:flex-wrap [&>form]:justify-center [&>form>div]:min-w-[170px] [&>form>button]:h-12 sm:[&>form>button]:h-14">
               <EventSearchBar
                 query={query}
                 onQueryChange={setQuery}
