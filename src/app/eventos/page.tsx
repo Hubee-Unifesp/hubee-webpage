@@ -1,12 +1,9 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
 import { AllEventsContent } from "@/components/eventos/all-events-content";
-import {
-  EventPageShell,
-  containerClassName,
-} from "@/components/eventos/detalhes/event-page-shell";
+import { EventPageShell } from "@/components/eventos/detalhes/event-page-shell";
 import { EventCardSkeleton } from "@/components/home/events/list-states";
-import { cn } from "@/lib/utils";
+import { Skeleton } from "@/components/skeleton";
 
 export const metadata: Metadata = {
   title: "Explorar Eventos | Hubee",
@@ -17,8 +14,9 @@ export const metadata: Metadata = {
 function AllEventsFallback() {
   return (
     <EventPageShell label="Carregando eventos">
-      <div className={cn(containerClassName, "py-10")}>
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:gap-4 lg:grid-cols-4 xl:grid-cols-5">
+      <div className="mx-auto flex w-full max-w-[1600px] flex-col gap-10 px-4 pt-3 pb-16 sm:px-8 md:gap-12 lg:px-12">
+        <Skeleton className="h-[360px] w-full rounded-[32px] md:h-[420px]" />
+        <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
           {Array.from({ length: 10 }, (_, idx) => (
             <EventCardSkeleton key={idx} />
           ))}
