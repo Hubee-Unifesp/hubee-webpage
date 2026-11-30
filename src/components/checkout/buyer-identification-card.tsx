@@ -19,8 +19,9 @@ interface BuyerIdentificationCardProps {
   useAccountData: boolean;
   onToggleAccountData: (checked: boolean) => void;
   disabled?: boolean;
+  /** O CPF vem da conta (ou do perfil sendo completado) e não pode ser editado aqui. */
   cpfDaConta?: boolean;
-  pedirNascimento?: boolean;
+  cpfDoPerfilNovo?: boolean;
 }
 
 /** Card "1. Identificação do Comprador" do fluxo de Checkout (GOL-180). */
@@ -32,7 +33,7 @@ export function BuyerIdentificationCard({
   onToggleAccountData,
   disabled = false,
   cpfDaConta = false,
-  pedirNascimento = false,
+  cpfDoPerfilNovo = false,
 }: BuyerIdentificationCardProps) {
   return (
     <ContaCard
@@ -95,9 +96,9 @@ export function BuyerIdentificationCard({
             labelClassName={fieldLabelClassName}
             error={errors.cpf?.message}
             description={
-              cpfDaConta ? (
+              cpfDaConta || cpfDoPerfilNovo ? (
                 <span className="text-[11px] text-hubee-neutral-300 dark:text-hubee-200">
-                  CPF da sua conta. Ele não pode ser alterado.
+                  {cpfDoPerfilNovo ? "Mesmo CPF informado em Complete seu perfil." : "CPF da sua conta. Ele não pode ser alterado."}
                 </span>
               ) : undefined
             }
@@ -111,8 +112,8 @@ export function BuyerIdentificationCard({
                   inputMode="numeric"
                   autoComplete="off"
                   placeholder="000.000.000-00"
-                  readOnly={cpfDaConta}
-                  aria-readonly={cpfDaConta || undefined}
+                  readOnly={cpfDaConta || cpfDoPerfilNovo}
+                  aria-readonly={cpfDaConta || cpfDoPerfilNovo || undefined}
                   className={fieldInputClassName}
                   name={field.name}
                   ref={field.ref}
@@ -152,28 +153,6 @@ export function BuyerIdentificationCard({
           </AuthField>
         </div>
 
-        {pedirNascimento && (
-          <AuthField
-            id="checkout-nascimento"
-            label="Data de Nascimento"
-            labelClassName={fieldLabelClassName}
-            error={errors.birthDate?.message}
-            description={
-              <span className="text-[11px] text-hubee-neutral-300 dark:text-hubee-200">
-                Obrigatória para comprar. Fica salva na sua conta junto com CPF e telefone.
-              </span>
-            }
-          >
-            <AuthInput
-              {...fieldA11y("checkout-nascimento", errors.birthDate?.message)}
-              type="date"
-              autoComplete="bday"
-              max={new Date().toISOString().split("T")[0]}
-              className={fieldInputClassName}
-              {...register("birthDate")}
-            />
-          </AuthField>
-        )}
       </fieldset>
     </ContaCard>
   );

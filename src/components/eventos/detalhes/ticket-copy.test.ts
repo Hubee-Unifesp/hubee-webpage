@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { EventTicketType } from "@/lib/api/events";
 import { countEventDays, formatEventDateRange } from "./format";
-import { buyLabel, isFreeEvent, modalityNote, ticketsIntro } from "./ticket-copy";
+import { buyLabel, isFreeEvent, modalityNote, ticketsIntro, upcomingNote, visibleTicketTypes } from "./ticket-copy";
 
 function ticket(price: number): EventTicketType {
   return {
@@ -11,7 +11,11 @@ function ticket(price: number): EventTicketType {
     modality: "inteira",
     description: null,
     soldOut: false,
+    saleStatus: "on-sale",
+    salesStartDate: null,
     available: 10,
+    batchName: null,
+    batchState: null,
   };
 }
 
@@ -105,5 +109,48 @@ describe("buyLabel e modalityNote", () => {
       text: "Área em frente ao palco.",
     });
     expect(modalityNote("inteira", "Acesso à pista.")).toEqual({ title: null, text: "Acesso à pista." });
+  });
+});
+
+describe("upcomingNote", () => {
+  const now = new Date("2026-11-30T12:00:00.000Z");
+
+  it("explica a espera pela data de abertura ou pelo lote anterior", () => {
+    expect(upcomingNote({ saleStatus: "upcoming", salesStartDate: "2026-12-10T12:00:00.000Z" }, now)).toMatch(
+      /^Vendas abrem em 10 dez 2026/,
+    );
+    expect(upcomingNote({ saleStatus: "upcoming", salesStartDate: null }, now)).toBe(
+      "Abre quando o lote anterior esgotar ou encerrar.",
+    );
+    expect(upcomingNote({ saleStatus: "on-sale", salesStartDate: null }, now)).toBeNull();
+  });
+});
+
+describe("visibleTicketTypes", () => {
+  const lote = (
+    id: string,
+    saleStatus: EventTicketType["saleStatus"],
+    extra: Partial<EventTicketType> = {},
+  ): EventTicketType => ({ ...ticket(50), id, batch: id, saleStatus, ...extra });
+
+  it("mostra só o próximo lote em breve de cada modalidade", () => {
+    const lotes = [
+      lote("promocional", "on-sale"),
+      lote("1º lote", "upcoming", { price: 60 }),
+      lote("2º lote", "upcoming", { price: 70 }),
+      lote("meia 1", "upcoming", { modality: "meia", price: 30 }),
+      lote("meia 2", "upcoming", { modality: "meia", price: 35 }),
+    ];
+    expect(visibleTicketTypes(lotes).map((item) => item.id)).toEqual(["promocional", "1º lote", "meia 1"]);
+  });
+
+  it("segue a data de abertura antes do preço e mantém esgotados e encerrados", () => {
+    const lotes = [
+      lote("esgotado", "sold-out"),
+      lote("encerrado", "closed"),
+      lote("depois", "upcoming", { price: 40, salesStartDate: "2026-12-20T12:00:00.000Z" }),
+      lote("antes", "upcoming", { price: 90, salesStartDate: "2026-12-10T12:00:00.000Z" }),
+    ];
+    expect(visibleTicketTypes(lotes).map((item) => item.id)).toEqual(["esgotado", "encerrado", "antes"]);
   });
 });

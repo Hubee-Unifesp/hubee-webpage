@@ -18,6 +18,7 @@ import {
   type CategorySummary,
   TICKET_MODALITIES,
   type TicketModality,
+  type TicketSaleStatus,
   type EventCategory,
   type EventDetails,
   type EventSearchFilters,
@@ -472,9 +473,24 @@ export function isTicketTypeSoldOut(
   return false;
 }
 
+export function toTicketSaleStatus(
+  ticket: Pick<ApiTicketType, "onSale" | "salesStartDate" | "salesEndDate">,
+  soldOut: boolean,
+  now = new Date(),
+): TicketSaleStatus {
+  if (soldOut) return "sold-out";
+  const end = ticket.salesEndDate ? new Date(ticket.salesEndDate).getTime() : null;
+  if (end !== null && end <= now.getTime()) return "closed";
+  if (ticket.onSale === true) return "on-sale";
+  const start = ticket.salesStartDate ? new Date(ticket.salesStartDate).getTime() : null;
+  if (ticket.onSale === false || (start !== null && start > now.getTime())) return "upcoming";
+  return "on-sale";
+}
+
 export function toEventDetails(
   event: ApiEventDetail,
   eventSummary?: Pick<ApiEventSummary, "capacity" | "ticketsSold" | "minPrice">,
+  now = new Date(),
 ): EventDetails {
   return {
     id: event.id,
@@ -507,6 +523,10 @@ export function toEventDetails(
       modality: toTicketModality(ticket.modality, ticket.batch),
       description: ticket.description?.trim() || null,
       soldOut: isTicketTypeSoldOut(ticket, eventSummary),
+      saleStatus: toTicketSaleStatus(ticket, isTicketTypeSoldOut(ticket, eventSummary), now),
+      batchName: ticket.batchName ?? null,
+      batchState: ticket.batchState ?? null,
+      salesStartDate: ticket.salesStartDate ?? null,
       available:
         typeof ticket.available === "number"
           ? Math.max(0, ticket.available)
@@ -522,9 +542,10 @@ const MODALITY_KEYWORDS: readonly [string, TicketModality][] = [
   ["cortesia", "cortesia"],
 ];
 
+/** A modalidade da API manda, porque é ela que define a fila de venda. O nome só serve quando a API não informa. */
 export function toTicketModality(value: string | null | undefined, batch = ""): TicketModality {
   const normalized = (value ?? "").trim().toLowerCase();
-  if (normalized !== "inteira" && TICKET_MODALITIES.includes(normalized as TicketModality)) {
+  if (TICKET_MODALITIES.includes(normalized as TicketModality)) {
     return normalized as TicketModality;
   }
 

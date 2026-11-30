@@ -18,8 +18,8 @@ const valid: TicketTypeFormInputs = {
   quantity: "200",
 };
 
-function errors(overrides: Partial<TicketTypeFormInputs>, vendidos = 0) {
-  const result = buildTicketTypeSchema(vendidos).safeParse({ ...valid, ...overrides });
+function errors(overrides: Partial<TicketTypeFormInputs>, vendidos = 0, fimEvento: string | null = null) {
+  const result = buildTicketTypeSchema(vendidos, fimEvento).safeParse({ ...valid, ...overrides });
   return result.success ? {} : Object.fromEntries(result.error.issues.map((issue) => [issue.path[0], issue.message]));
 }
 
@@ -138,6 +138,17 @@ describe("ticketTypeSchema", () => {
 
     it("recusa data inválida", () => {
       expect(errors({ salesStartDate: "ontem" }).salesStartDate).toBe("Data inválida.");
+    });
+
+    it("não deixa as vendas passarem do fim do evento", () => {
+      const fimEvento = new Date(2026, 11, 21, 4, 0).toISOString();
+      expect(errors({ salesStartDate: "2026-12-21T04:00" }, 0, fimEvento).salesStartDate).toBe(
+        "O início das vendas deve ser antes do fim do evento.",
+      );
+      expect(errors({ salesEndDate: "2026-12-21T05:00" }, 0, fimEvento).salesEndDate).toBe(
+        "O fim das vendas não pode ser depois do término do evento.",
+      );
+      expect(errors({ salesStartDate: "2026-12-01T09:00", salesEndDate: "2026-12-21T04:00" }, 0, fimEvento)).toEqual({});
     });
   });
 });

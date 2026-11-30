@@ -11,6 +11,7 @@ import { cn } from "@/lib/utils";
 import type { EstadoResumoPlanejamento } from "@/hooks/useResumoPlanejamento";
 import type { LotePayload } from "@/types/lote-ingresso";
 import { botaoSecundarioClassName } from "../editor/estilos";
+import type { ContextoDatasLote } from "../lotes/lote-datas";
 import { LoteFormModal } from "../lotes/lote-form-modal";
 import { formatarMoeda, formatarNumero } from "./planejamento.data";
 import { coberturaDosLotes, sugerirLoteDoPlano, type CoberturaLotes as Cobertura } from "./vendas.data";
@@ -75,10 +76,18 @@ interface CoberturaLotesProps {
   onCriarLote?: (payload: LotePayload) => Promise<void>;
   /** Esconde o link para a tela de planejamento quando o aviso já está nela. */
   dentroDoPlanejamento?: boolean;
+  contextoDatas?: ContextoDatasLote;
   className?: string;
 }
 
-export function CoberturaLotes({ eventoId, estado, onCriarLote, dentroDoPlanejamento = false, className }: CoberturaLotesProps) {
+export function CoberturaLotes({
+  eventoId,
+  estado,
+  onCriarLote,
+  dentroDoPlanejamento = false,
+  contextoDatas,
+  className,
+}: CoberturaLotesProps) {
   const toast = useToast();
   const [sugestaoAberta, setSugestaoAberta] = useState<LoteSugerido | null>(null);
 
@@ -150,6 +159,7 @@ export function CoberturaLotes({ eventoId, estado, onCriarLote, dentroDoPlanejam
           lote={null}
           sugestao={sugestaoAberta}
           onSubmit={criarSugerido}
+          contexto={contextoDatas}
         />
       )}
     </section>

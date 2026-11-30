@@ -20,7 +20,6 @@ import {
 } from "@/lib/api/orders";
 import { mapMessagesToFields, parseApiError } from "@/lib/api/errors";
 import { updateMe } from "@/lib/api/users";
-import { withRedirect } from "@/lib/auth/redirect";
 import { paraItensDoPedido } from "@/lib/carrinho";
 import {
   checkoutSchema,
@@ -30,6 +29,7 @@ import {
   type PaymentMethod,
 } from "@/lib/validations/checkout.schema";
 import { BuyerIdentificationCard } from "./buyer-identification-card";
+import { COMPLETE_PROFILE_ID, CompleteProfileCard } from "./complete-profile-card";
 import { CheckoutOrderSummary } from "./checkout-order-summary";
 import { CheckoutPixPaymentView } from "./checkout-pix-payment-view";
 import { CheckoutSkeleton } from "./checkout-skeleton";
@@ -49,7 +49,7 @@ import {
 import { PaymentMethodSelector } from "./payment-method-selector";
 
 const CAMPOS_DO_PERFIL = {
-  cpf: /cpf/i,
+  profileCpf: /cpf/i,
   phone: /telefone/i,
   birthDate: /nascimento|data/i,
 };
@@ -75,8 +75,11 @@ export function CheckoutContent() {
   const [pixSecondsRemaining, setPixSecondsRemaining] = useState(PIX_EXPIRATION_SECONDS);
 
   const accountPhone = user?.phone ? formatPhone(user.phone) : "";
+  const [faltandoNaApi, setFaltandoNaApi] = useState<readonly string[]>([]);
+
   const accountCpf = user?.cpf ? formatCpf(user.cpf) : "";
-  const pedirNascimento = Boolean(user && !user.birthDate);
+  const pedirCpf = Boolean(user && (!user.cpf || faltandoNaApi.includes("cpf")));
+  const pedirNascimento = Boolean(user && (!user.birthDate || faltandoNaApi.includes("birthDate")));
 
   const {
     control,
@@ -97,6 +100,8 @@ export function CheckoutContent() {
       email: user?.email ?? "",
       cpf: accountCpf,
       phone: accountPhone,
+      requireProfileCpf: pedirCpf,
+      profileCpf: "",
       requireBirthDate: pedirNascimento,
       birthDate: "",
       paymentMethod: "pix",
@@ -111,10 +116,17 @@ export function CheckoutContent() {
   const useAccountData = useWatch({ control, name: "useAccountData" });
   const paymentMethod = useWatch({ control, name: "paymentMethod" });
   const acceptTerms = useWatch({ control, name: "acceptTerms" });
+  const profileCpf = useWatch({ control, name: "profileCpf" });
+  const cpfDoPerfilNovo = pedirCpf && useAccountData;
 
   useEffect(() => {
+    setValue("requireProfileCpf", pedirCpf);
     setValue("requireBirthDate", pedirNascimento);
-  }, [pedirNascimento, setValue]);
+  }, [pedirCpf, pedirNascimento, setValue]);
+
+  useEffect(() => {
+    if (cpfDoPerfilNovo) setValue("cpf", profileCpf, { shouldValidate: Boolean(profileCpf) });
+  }, [cpfDoPerfilNovo, profileCpf, setValue]);
 
   useEffect(() => {
     if (user?.cpf) setValue("cpf", formatCpf(user.cpf));
@@ -188,11 +200,12 @@ export function CheckoutContent() {
 
     try {
       updateUserState(await updateMe(payload));
+      setFaltandoNaApi([]);
       return true;
     } catch (error) {
       const { status, messages } = parseApiError(error);
       if (status === 409) {
-        setError("cpf", { type: "server", message: "Este CPF já está em uso em outra conta." }, { shouldFocus: true });
+        setError("profileCpf", { type: "server", message: "Este CPF já está em uso em outra conta." }, { shouldFocus: true });
         return false;
       }
       if (status === 400) {
@@ -308,12 +321,18 @@ export function CheckoutContent() {
       return;
     }
 
-    toast.error(error.message);
-
     if (error.tipo === "perfil-incompleto") {
-      router.push(withRedirect("/conta/completar-perfil", "/checkout"));
+      setFaltandoNaApi(error.camposFaltando.length > 0 ? error.camposFaltando : ["cpf", "birthDate"]);
+      toast.error("Complete seu perfil abaixo para finalizar a compra.");
+      window.requestAnimationFrame(() => {
+        const card = document.getElementById(COMPLETE_PROFILE_ID);
+        card?.scrollIntoView({ behavior: "smooth", block: "start" });
+        card?.focus({ preventScroll: true });
+      });
       return;
     }
+
+    toast.error(error.message);
 
     // O lote mudou de saldo ou o pedido não vale mais: revisar o carrinho é o próximo passo.
     if (error.tipo === "esgotado" || error.tipo === "vendas-fechadas") {
@@ -370,6 +389,17 @@ export function CheckoutContent() {
         className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1fr)_22rem]"
       >
         <div className="flex flex-col gap-6">
+          {(pedirCpf || pedirNascimento) && (
+            <CompleteProfileCard
+              control={control}
+              register={register}
+              errors={errors}
+              pedirCpf={pedirCpf}
+              pedirNascimento={pedirNascimento}
+              disabled={isProcessing}
+            />
+          )}
+
           <BuyerIdentificationCard
             control={control}
             register={register}
@@ -377,8 +407,8 @@ export function CheckoutContent() {
             useAccountData={useAccountData}
             onToggleAccountData={handleToggleAccountData}
             disabled={isProcessing}
-            cpfDaConta={Boolean(user?.cpf)}
-            pedirNascimento={pedirNascimento}
+            cpfDaConta={Boolean(user?.cpf) && !pedirCpf}
+            cpfDoPerfilNovo={cpfDoPerfilNovo}
           />
 
           <PaymentMethodSelector

@@ -41,7 +41,8 @@ const dateField = z.string().refine((value) => !value || toTime(value) !== null,
  * Schema do formulário de lote. `vendidos` é a quantidade já vendida do lote em edição:
  * o total não pode ficar abaixo dela, senão o saldo disponível ficaria negativo.
  */
-export function buildTicketTypeSchema(vendidos = 0) {
+export function buildTicketTypeSchema(vendidos = 0, fimEvento: string | null = null) {
+  const limite = toTime(fimEvento ?? "");
   return z
     .object({
       batch: z
@@ -97,8 +98,14 @@ export function buildTicketTypeSchema(vendidos = 0) {
           }
           return quantity;
         }),
-      salesStartDate: dateField,
-      salesEndDate: dateField,
+      salesStartDate: dateField.refine(
+        (value) => limite === null || (toTime(value) ?? Number.NEGATIVE_INFINITY) < limite,
+        { error: "O início das vendas deve ser antes do fim do evento." },
+      ),
+      salesEndDate: dateField.refine(
+        (value) => limite === null || (toTime(value) ?? Number.NEGATIVE_INFINITY) <= limite,
+        { error: "O fim das vendas não pode ser depois do término do evento." },
+      ),
     })
     .refine(
       ({ salesStartDate, salesEndDate }) => {

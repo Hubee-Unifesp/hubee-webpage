@@ -1,5 +1,5 @@
-import type { EventDetails, TicketModality } from "@/lib/api/events";
-import { countEventDays, startHour } from "./format";
+import type { EventDetails, EventTicketType, TicketModality, TicketSaleStatus } from "@/lib/api/events";
+import { countEventDays, formatEventDateTime, startHour } from "./format";
 
 type IntroEvent = Pick<EventDetails, "category" | "startDate" | "endDate" | "ticketTypes">;
 
@@ -65,4 +65,52 @@ export function modalityNote(
 ): { title: string | null; text: string } | null {
   if (description) return { title: MODALITY_TITLES[modality], text: description };
   return MODALITY_NOTES[modality];
+}
+
+export const SALE_STATUS_LABEL: Record<TicketSaleStatus, string> = {
+  "on-sale": "Disponível",
+  upcoming: "Em breve",
+  closed: "Encerrado",
+  "sold-out": "Esgotado",
+};
+
+/** Por que um lote em breve ainda não vende: data de abertura ou o lote anterior da fila. */
+export function upcomingNote(
+  ticket: Pick<EventTicketType, "saleStatus" | "salesStartDate">,
+  now = new Date(),
+): string | null {
+  if (ticket.saleStatus !== "upcoming") return null;
+  if (ticket.salesStartDate && new Date(ticket.salesStartDate).getTime() > now.getTime()) {
+    return `Vendas abrem em ${formatEventDateTime(ticket.salesStartDate)}.`;
+  }
+  return "Abre quando o lote anterior esgotar ou encerrar.";
+}
+
+type QueueTicket = Pick<EventTicketType, "id" | "modality" | "price" | "saleStatus" | "salesStartDate">;
+
+function salesOrderTime(iso: string | null): number {
+  const time = iso ? new Date(iso).getTime() : Number.NaN;
+  return Number.isNaN(time) ? Number.POSITIVE_INFINITY : time;
+}
+
+function opensBefore(a: QueueTicket, b: QueueTicket): boolean {
+  const aTime = salesOrderTime(a.salesStartDate);
+  const bTime = salesOrderTime(b.salesStartDate);
+  if (aTime !== bTime) return aTime < bTime;
+  return a.price < b.price;
+}
+
+/**
+ * Esconde a fila de lotes futuros: em cada modalidade só aparece o próximo lote em breve.
+ * Os demais surgem conforme os anteriores esgotam ou encerram.
+ */
+export function visibleTicketTypes<T extends QueueTicket>(tickets: readonly T[]): T[] {
+  const nextUpcoming = new Map<TicketModality, T>();
+  for (const ticket of tickets) {
+    if (ticket.saleStatus !== "upcoming") continue;
+    const current = nextUpcoming.get(ticket.modality);
+    if (!current || opensBefore(ticket, current)) nextUpcoming.set(ticket.modality, ticket);
+  }
+  const shown = new Set([...nextUpcoming.values()].map((ticket) => ticket.id));
+  return tickets.filter((ticket) => ticket.saleStatus !== "upcoming" || shown.has(ticket.id));
 }

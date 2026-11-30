@@ -214,5 +214,6 @@ export function usePlanejamentoEvento(eventoId: string) {
     criarLote,
     editarLote,
     excluirLote,
+    recarregarLotes,
   };
 }

@@ -139,20 +139,26 @@ export function toApiPaymentMethod(method: PaymentMethod): ApiPaymentMethod {
   return method === "pix" ? "pix" : "cartao_credito";
 }
 
-type PerfilDoComprador = Pick<Usuario, "cpf" | "phone" | "birthDate">;
+type PerfilDoComprador = Pick<Usuario, "phone">;
 
-export function dadosDoPerfilParaSalvar(
-  usuario: PerfilDoComprador,
-  dados: Pick<CheckoutFormInputs, "cpf" | "phone" | "birthDate">,
-): UpdateMePayload | null {
+type DadosDoPerfil = Pick<
+  CheckoutFormInputs,
+  "useAccountData" | "requireProfileCpf" | "profileCpf" | "requireBirthDate" | "birthDate" | "phone"
+>;
+
+/**
+ * O que a compra grava na conta: CPF e nascimento só quando o perfil pediu, e o telefone só
+ * quando o comprador é a própria pessoa. Comprando para outra pessoa, os dados dela não vão para a conta.
+ */
+export function dadosDoPerfilParaSalvar(usuario: PerfilDoComprador, dados: DadosDoPerfil): UpdateMePayload | null {
   const payload: UpdateMePayload = {};
-  const cpf = onlyDigits(dados.cpf);
+  const cpf = onlyDigits(dados.profileCpf);
   const telefone = onlyDigits(dados.phone);
   const nascimento = dados.birthDate.trim();
 
-  if (!usuario.cpf && cpf) payload.cpf = cpf;
-  if (telefone && telefone !== onlyDigits(usuario.phone ?? "")) payload.phone = telefone;
-  if (!usuario.birthDate && nascimento) payload.birthDate = nascimento;
+  if (dados.requireProfileCpf && cpf) payload.cpf = cpf;
+  if (dados.requireBirthDate && nascimento) payload.birthDate = nascimento;
+  if (dados.useAccountData && telefone && telefone !== onlyDigits(usuario.phone ?? "")) payload.phone = telefone;
 
   return Object.keys(payload).length > 0 ? payload : null;
 }
