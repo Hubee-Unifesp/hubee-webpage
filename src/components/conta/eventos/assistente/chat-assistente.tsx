@@ -25,7 +25,21 @@ interface ChatAssistenteProps {
   concluido: boolean;
   onEnviar: (envio: EnvioAssistente) => void;
   onTentarDeNovo: () => void;
+  textos?: Partial<TextosChat>;
+  className?: string;
 }
+
+interface TextosChat {
+  concluido: string;
+  placeholderConcluido: string;
+  enviando: string;
+}
+
+const TEXTOS_PADRAO: TextosChat = {
+  concluido: "Quer mudar algo no evento?",
+  placeholderConcluido: "Quer mudar algo? Ex.: o 2º lote custa R$ 60",
+  enviando: "O assistente está lendo sua resposta...",
+};
 
 function Balao({ mensagem }: { mensagem: MensagemAssistente }) {
   const doAssistente = mensagem.autor === "assistente";
@@ -63,7 +77,10 @@ export function ChatAssistente({
   concluido,
   onEnviar,
   onTentarDeNovo,
+  textos,
+  className,
 }: ChatAssistenteProps) {
+  const rotulos = { ...TEXTOS_PADRAO, ...textos };
   const campoId = useId();
   const fimRef = useRef<HTMLDivElement>(null);
 
@@ -92,7 +109,7 @@ export function ChatAssistente({
   }
 
   return (
-    <section aria-label="Conversa com o assistente" className={cn(cartaoClassName, "flex flex-col gap-4 p-0 md:p-0")}>
+    <section aria-label="Conversa com o assistente" className={cn(cartaoClassName, "flex flex-col gap-4 p-0 md:p-0", className)}>
       <div className="max-h-[60vh] min-h-72 overflow-y-auto px-4 pt-5 md:px-6">
         <ol aria-live="polite" aria-relevant="additions" className="flex flex-col gap-3">
           {mensagens.map((mensagem) => (
@@ -103,7 +120,7 @@ export function ChatAssistente({
         {enviando && (
           <div role="status" className="mt-3 flex items-center gap-2 text-xs text-hubee-neutral-300 dark:text-hubee-200">
             <Loader2 aria-hidden="true" className="size-3.5 animate-spin motion-reduce:animate-none" />
-            O assistente está lendo sua resposta...
+            {rotulos.enviando}
           </div>
         )}
 
@@ -137,7 +154,7 @@ export function ChatAssistente({
         className="flex flex-col gap-2 border-t border-hubee-200 px-4 pt-4 pb-5 md:px-6 dark:border-hubee-50/10"
       >
         <label htmlFor={campoId} className="sr-only">
-          {concluido ? "Quer mudar algo no evento?" : "Sua resposta"}
+          {concluido ? rotulos.concluido : "Sua resposta"}
         </label>
         <Textarea
           id={campoId}
@@ -146,7 +163,7 @@ export function ChatAssistente({
           rows={2}
           maxLength={ASSISTANT_ANSWER_MAX_LENGTH}
           disabled={enviando}
-          placeholder={concluido ? "Quer mudar algo? Ex.: o 2º lote custa R$ 60" : "Escreva sua resposta..."}
+          placeholder={concluido ? rotulos.placeholderConcluido : "Escreva sua resposta..."}
           className="min-h-16 resize-none rounded-lg border-hubee-300 bg-white text-sm dark:border-hubee-50/15 dark:bg-hubee-900"
           onKeyDown={(event) => {
             if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) {

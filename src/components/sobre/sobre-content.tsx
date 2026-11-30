@@ -51,7 +51,7 @@ const VALUE_PILLARS: readonly ValuePillar[] = [
     badge: "Organizador",
     code: "HB-2026",
     description:
-      "Reúna o planejamento do evento e a venda de ingressos em um só lugar.",
+      "Crie o evento com o assistente, monte o orçamento com sugestões da IA, descubra quantos ingressos pagam a conta e venda no mesmo lugar.",
     icon: Calendar,
     headerClassName: "bg-hubee-900 text-hubee-50",
     patternClassName: "text-hubee-400/20",

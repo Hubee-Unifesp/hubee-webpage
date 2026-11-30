@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Controller, useForm, useWatch } from "react-hook-form";
@@ -11,6 +11,9 @@ import { categoryConfig } from "@/components/home/events/categories.config";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
+import { useAuth } from "@/contexts/AuthContext";
+import { useProtecaoEvento, type ProtecaoEvento } from "@/hooks/useProtecaoEvento";
+import { arquivoDoRascunho, lerRascunhoEvento, type RascunhoEvento } from "@/lib/rascunho-evento";
 import {
   AGE_RATINGS,
   EVENT_CATEGORIES,
@@ -25,9 +28,11 @@ import {
 import type { EventoEditavel, EventoPayload, LocalEvento, LocalPayload } from "@/types/evento-editor";
 import { CadastrarLocalModal } from "./cadastrar-local-modal";
 import { CapaUpload } from "./capa-upload";
+import { DESTINOS, montarPreviaCapa, type FluxoCriacao } from "./evento-editor.data";
 import {
   acoesEtapaClassName,
   botaoPrimarioClassName,
+  botaoSecundarioClassName,
   botaoTextoClassName,
   hintClassName,
   inputClassName,
@@ -40,23 +45,42 @@ interface DadosEventoFormProps {
   evento: EventoEditavel | null;
   locais: readonly LocalEvento[];
   organizerId: string;
+  organizacaoNome?: string;
   somenteLeitura: boolean;
+  rascunhoId: string;
+  onProtecaoChange: (protecao: ProtecaoEvento | null) => void;
   onCriarLocal: (payload: LocalPayload) => Promise<LocalEvento | null>;
-  onSubmit: (payload: EventoPayload, capa: File | null) => Promise<void>;
+  onSubmit: (payload: EventoPayload, capa: File | null, destino?: FluxoCriacao) => Promise<void>;
   onContinuar: () => void;
+  destinoPrincipal?: FluxoCriacao;
 }
 
 export function DadosEventoForm({
   evento,
   locais,
   organizerId,
+  organizacaoNome,
   somenteLeitura,
+  rascunhoId,
+  onProtecaoChange,
   onCriarLocal,
   onSubmit,
   onContinuar,
+  destinoPrincipal = "planejamento",
 }: DadosEventoFormProps) {
-  const [capa, setCapa] = useState<File | null>(null);
+  const { user } = useAuth();
+  const chaveRascunho = `hubee:evento-form:${user?.id}:${organizerId}:${rascunhoId}`;
+  const base = toEventFormValues(evento);
+  const [recuperado] = useState(() => {
+    if (somenteLeitura || typeof window === "undefined") return null;
+    try {
+      const dados = lerRascunhoEvento(sessionStorage.getItem(chaveRascunho), base);
+      return dados ? { dados, arquivo: arquivoDoRascunho(dados.capa) } : null;
+    } catch { return null; }
+  });
+  const [capa, setCapa] = useState<File | null>(() => recuperado?.arquivo ?? null);
   const [cadastrandoLocal, setCadastrandoLocal] = useState(false);
+  const [destinoEnviando, setDestinoEnviando] = useState<FluxoCriacao | null>(null);
 
   const {
     control,
@@ -69,13 +93,47 @@ export function DadosEventoForm({
     mode: "onSubmit",
     reValidateMode: "onChange",
     shouldFocusError: true,
-    defaultValues: toEventFormValues(evento),
+    defaultValues: recuperado?.dados.valores ?? base,
   });
 
-  const [name, startDate, venueId] = useWatch({
-    control,
-    name: ["name", "startDate", "venueId"],
-  });
+  const valores = useWatch({ control }) as EventFormInputs;
+  const { name, startDate, venueId, edition, category, ageRating, endDate } = valores;
+  const alterado = !somenteLeitura && (JSON.stringify(valores) !== JSON.stringify(base) || capa !== null);
+  const protecao = useProtecaoEvento(alterado, chaveRascunho, isSubmitting);
+
+  useEffect(() => {
+    onProtecaoChange(protecao);
+    return () => onProtecaoChange(null);
+  }, [onProtecaoChange, protecao]);
+
+  const baseJson = JSON.stringify(base);
+  const valoresJson = JSON.stringify(valores);
+  useEffect(() => {
+    let ativo = true;
+    const leitor = new FileReader();
+    function gravar(capaSalva: RascunhoEvento["capa"]) {
+      if (!ativo) return;
+      try {
+        if (!alterado) sessionStorage.removeItem(chaveRascunho);
+        else sessionStorage.setItem(chaveRascunho, JSON.stringify({
+          versao: 1,
+          base: JSON.parse(baseJson),
+          valores: JSON.parse(valoresJson),
+          capa: capaSalva,
+        } satisfies RascunhoEvento));
+      } catch { /* A confirmação de saída continua protegendo quando o storage estiver indisponível. */ }
+    }
+    // Os campos são gravados imediatamente; a capa processada entra assim que a leitura terminar.
+    gravar(capa && capa === recuperado?.arquivo ? recuperado.dados.capa : null);
+    if (capa) {
+      leitor.onload = () => gravar({ nome: capa.name, dados: String(leitor.result) });
+      leitor.readAsDataURL(capa);
+    }
+    return () => {
+      ativo = false;
+      if (leitor.readyState === FileReader.LOADING) leitor.abort();
+    };
+  }, [alterado, baseJson, valoresJson, capa, chaveRascunho, recuperado]);
   const local = locais.find((item) => item.id === venueId) ?? null;
 
   async function cadastrarLocal(payload: LocalPayload): Promise<boolean> {
@@ -86,9 +144,17 @@ export function DadosEventoForm({
     return true;
   }
 
-  async function enviar(values: EventFormValues) {
-    await onSubmit(toEventPayload(values, organizerId), capa);
+  async function enviar(values: EventFormValues, destino?: FluxoCriacao) {
+    setDestinoEnviando(destino ?? null);
+    try {
+      await onSubmit(toEventPayload(values, organizerId), capa, destino);
+    } finally {
+      setDestinoEnviando(null);
+    }
   }
+
+  const criando = evento === null && !somenteLeitura;
+  const destinoSecundario: FluxoCriacao = destinoPrincipal === "venda" ? "planejamento" : "venda";
 
   const bloqueado = somenteLeitura || isSubmitting;
   const nameError = errors.name?.message;
@@ -102,9 +168,19 @@ export function DadosEventoForm({
     <form
       noValidate
       aria-busy={isSubmitting}
-      onSubmit={somenteLeitura ? (event) => event.preventDefault() : handleSubmit(enviar)}
+      onSubmit={
+        somenteLeitura
+          ? (event) => event.preventDefault()
+          : handleSubmit((values) => enviar(values, criando ? destinoPrincipal : undefined))
+      }
       className="flex flex-col gap-4"
     >
+      {alterado && (
+        <p role="status" className="rounded-lg bg-hubee-100 px-4 py-3 text-sm dark:bg-hubee-850">
+          {recuperado ? "Preenchimento recuperado nesta aba. " : ""}
+          Você tem alterações não salvas. Salve e continue para enviá-las.
+        </p>
+      )}
       <SecaoFormulario
         titulo="Informações básicas"
         descricao="É o que o público vê na página do evento."
@@ -221,7 +297,23 @@ export function DadosEventoForm({
         descricao="Opcional. Sem capa, a página do evento usa o fundo padrão do Hubee."
         resumo={capa ? "Nova imagem escolhida" : evento?.photoUrl ? "Imagem enviada" : "Opcional"}
       >
-        <CapaUpload photoUrl={evento?.photoUrl ?? null} arquivo={capa} onChange={setCapa} disabled={bloqueado} />
+        <CapaUpload
+          photoUrl={capa && capa === recuperado?.arquivo ? recuperado.dados.capa?.dados ?? null : evento?.photoUrl ?? null}
+          arquivo={capa}
+          onChange={setCapa}
+          previa={montarPreviaCapa({
+            name,
+            edition,
+            category,
+            ageRating,
+            startDate,
+            endDate,
+            venueName: local?.nome,
+            organizerName: organizacaoNome,
+            lotes: evento?.lotes,
+          })}
+          disabled={bloqueado}
+        />
       </SecaoFormulario>
 
       <SecaoFormulario
@@ -338,6 +430,12 @@ export function DadosEventoForm({
         )}
       </SecaoFormulario>
 
+      {criando && (
+        <p id="destino-criacao-dica" className="text-xs text-hubee-750 sm:text-right dark:text-hubee-200">
+          O rascunho é salvo nos dois caminhos. {DESTINOS.planejamento.dica} {DESTINOS.venda.dica}
+        </p>
+      )}
+
       <div className={acoesEtapaClassName}>
         <Button asChild className={cn(botaoTextoClassName, "bg-transparent sm:mr-auto")}>
           <Link href="/meus-eventos">Cancelar</Link>
@@ -346,6 +444,34 @@ export function DadosEventoForm({
           <Button type="button" onClick={onContinuar} className={botaoPrimarioClassName}>
             Ver ingressos
           </Button>
+        ) : criando ? (
+          <>
+            <Button
+              type="button"
+              disabled={isSubmitting}
+              aria-busy={destinoEnviando === destinoSecundario}
+              aria-describedby="destino-criacao-dica"
+              onClick={handleSubmit((values) => enviar(values, destinoSecundario))}
+              className={botaoSecundarioClassName}
+            >
+              {destinoEnviando === destinoSecundario && (
+                <Loader2 aria-hidden="true" className="size-4 animate-spin motion-reduce:animate-none" />
+              )}
+              {destinoEnviando === destinoSecundario ? "Salvando..." : DESTINOS[destinoSecundario].rotulo}
+            </Button>
+            <Button
+              type="submit"
+              disabled={isSubmitting}
+              aria-busy={destinoEnviando === destinoPrincipal}
+              aria-describedby="destino-criacao-dica"
+              className={botaoPrimarioClassName}
+            >
+              {destinoEnviando === destinoPrincipal && (
+                <Loader2 aria-hidden="true" className="size-4 animate-spin motion-reduce:animate-none" />
+              )}
+              {destinoEnviando === destinoPrincipal ? "Salvando..." : DESTINOS[destinoPrincipal].rotulo}
+            </Button>
+          </>
         ) : (
           <Button type="submit" disabled={isSubmitting} aria-busy={isSubmitting} className={botaoPrimarioClassName}>
             {isSubmitting && <Loader2 aria-hidden="true" className="size-4 animate-spin motion-reduce:animate-none" />}

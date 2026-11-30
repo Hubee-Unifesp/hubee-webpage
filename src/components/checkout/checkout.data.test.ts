@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  dadosDoPerfilParaSalvar,
   PIX_EXPIRATION_SECONDS,
   TAXA_DE_SERVICO,
   formatPixCountdown,
@@ -110,5 +111,40 @@ describe("formatPixCountdown", () => {
 describe("numeroDoPedido", () => {
   it("usa os primeiros oito caracteres do id, em maiusculas", () => {
     expect(numeroDoPedido("a1b2c3d4-0000-4000-8000-000000000001")).toBe("A1B2C3D4");
+  });
+});
+
+describe("dadosDoPerfilParaSalvar", () => {
+  const dados = {
+    useAccountData: true,
+    requireProfileCpf: true,
+    profileCpf: "529.982.247-25",
+    requireBirthDate: true,
+    birthDate: "1998-05-15",
+    phone: "(11) 98888-7777",
+  };
+
+  it("salva CPF, telefone e nascimento que a conta ainda não tem, só com dígitos", () => {
+    expect(dadosDoPerfilParaSalvar({ phone: null }, dados)).toEqual({
+      cpf: "52998224725",
+      phone: "11988887777",
+      birthDate: "1998-05-15",
+    });
+  });
+
+  it("não reenvia CPF nem nascimento já salvos e só manda o telefone quando ele mudou", () => {
+    const completo = { ...dados, requireProfileCpf: false, requireBirthDate: false };
+
+    expect(dadosDoPerfilParaSalvar({ phone: "11988887777" }, completo)).toBeNull();
+    expect(dadosDoPerfilParaSalvar({ phone: "11988887777" }, { ...completo, phone: "(21) 3333-4444" })).toEqual({
+      phone: "2133334444",
+    });
+  });
+
+  it("comprando para outra pessoa, salva só o perfil e não o telefone do comprador", () => {
+    expect(dadosDoPerfilParaSalvar({ phone: null }, { ...dados, useAccountData: false })).toEqual({
+      cpf: "52998224725",
+      birthDate: "1998-05-15",
+    });
   });
 });

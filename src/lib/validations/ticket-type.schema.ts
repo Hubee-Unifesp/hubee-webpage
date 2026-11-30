@@ -3,6 +3,7 @@ import type { LotePayload, ModalidadeLote } from "@/types/lote-ingresso";
 
 /** Limite da coluna `batch` da tabela `ticket_types` da hubee-api. */
 export const TICKET_TYPE_BATCH_MAX_LENGTH = 100;
+export const TICKET_TYPE_DESCRIPTION_MAX_LENGTH = 500;
 /** `numeric(12, 2)` na API: 10 dígitos inteiros e 2 decimais. */
 export const TICKET_TYPE_PRICE_MAX = 9_999_999_999.99;
 /** `integer` do Postgres. */
@@ -40,7 +41,8 @@ const dateField = z.string().refine((value) => !value || toTime(value) !== null,
  * Schema do formulário de lote. `vendidos` é a quantidade já vendida do lote em edição:
  * o total não pode ficar abaixo dela, senão o saldo disponível ficaria negativo.
  */
-export function buildTicketTypeSchema(vendidos = 0) {
+export function buildTicketTypeSchema(vendidos = 0, fimEvento: string | null = null) {
+  const limite = toTime(fimEvento ?? "");
   return z
     .object({
       batch: z
@@ -51,6 +53,12 @@ export function buildTicketTypeSchema(vendidos = 0) {
           error: `O nome deve ter no máximo ${TICKET_TYPE_BATCH_MAX_LENGTH} caracteres.`,
         }),
       modality: z.enum(TICKET_TYPE_MODALITIES, { error: "Selecione a modalidade do ingresso." }),
+      description: z
+        .string()
+        .trim()
+        .max(TICKET_TYPE_DESCRIPTION_MAX_LENGTH, {
+          error: `A descrição deve ter no máximo ${TICKET_TYPE_DESCRIPTION_MAX_LENGTH} caracteres.`,
+        }),
       price: z
         .string()
         .trim()
@@ -90,8 +98,14 @@ export function buildTicketTypeSchema(vendidos = 0) {
           }
           return quantity;
         }),
-      salesStartDate: dateField,
-      salesEndDate: dateField,
+      salesStartDate: dateField.refine(
+        (value) => limite === null || (toTime(value) ?? Number.NEGATIVE_INFINITY) < limite,
+        { error: "O início das vendas deve ser antes do fim do evento." },
+      ),
+      salesEndDate: dateField.refine(
+        (value) => limite === null || (toTime(value) ?? Number.NEGATIVE_INFINITY) <= limite,
+        { error: "O fim das vendas não pode ser depois do término do evento." },
+      ),
     })
     .refine(
       ({ salesStartDate, salesEndDate }) => {
@@ -120,6 +134,7 @@ export type TicketTypeFormValues = z.output<TicketTypeSchema>;
 export const emptyTicketTypeForm: TicketTypeFormInputs = {
   batch: "",
   modality: "inteira",
+  description: "",
   price: "",
   quantity: "",
   salesStartDate: "",
@@ -131,6 +146,7 @@ export function toLotePayload(values: TicketTypeFormValues): LotePayload {
   return {
     batch: values.batch,
     modality: values.modality,
+    description: values.description || null,
     price: values.price,
     quantity: values.quantity,
     salesStartDate: values.salesStartDate ? new Date(values.salesStartDate).toISOString() : null,

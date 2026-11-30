@@ -14,6 +14,7 @@ import { Button } from "@/components/ui/button";
 import { useAuth } from "@/contexts/AuthContext";
 import { mapMessagesToFields, parseApiError } from "@/lib/api/errors";
 import { updateMe } from "@/lib/api/users";
+import { safeRedirectPath } from "@/lib/auth/redirect";
 import { onlyDigits } from "@/lib/masks";
 import {
   completeProfileSchema,
@@ -62,7 +63,7 @@ function CompletarPerfilForm({ usuario }: { usuario: Usuario }) {
 
       updateUserState(atualizado);
       toast.success("Perfil concluído com sucesso!");
-      router.push("/conta/perfil");
+      router.push(safeRedirectPath(new URLSearchParams(window.location.search).get("redirect")) ?? "/conta/perfil");
     } catch (error) {
       const { status, messages } = parseApiError(error);
 

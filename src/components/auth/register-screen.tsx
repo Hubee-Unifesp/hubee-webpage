@@ -7,6 +7,7 @@ import type { RegisterFormInputs, SignupIntent } from "@/lib/validations/auth.sc
 import { RegisterForm } from "./register-form";
 import { register } from "@/lib/api/auth";
 import { useAuth } from "@/contexts/AuthContext";
+import { safeRedirectPath, withRedirect } from "@/lib/auth/redirect";
 
 export function RegisterScreen() {
   const [isLoading, setIsLoading] = useState(false);
@@ -18,6 +19,7 @@ export function RegisterScreen() {
   const searchParams = useSearchParams();
   const { loginState } = useAuth();
 
+  const redirectPath = safeRedirectPath(searchParams.get("redirect"));
   const intentParam = searchParams.get("intent");
   const defaultIntent: SignupIntent = intentParam === "ORGANIZE" ? "ORGANIZE" : "BUY";
 
@@ -41,12 +43,7 @@ export function RegisterScreen() {
         // Quem quer organizar ainda não tem organização: leva direto ao cadastro dela.
         router.push("/organizacoes/nova");
       } else {
-        const redirectUrl = searchParams.get("redirect");
-        if (redirectUrl && redirectUrl.startsWith("/")) {
-          router.push(redirectUrl);
-        } else {
-          router.push("/");
-        }
+        router.push(redirectPath ?? "/");
       }
     } catch (err) {
       if (err instanceof AxiosError) {
@@ -72,6 +69,7 @@ export function RegisterScreen() {
       error={error}
       emailError={emailError}
       successMessage={successMessage}
+      loginHref={withRedirect("/login", redirectPath)}
     />
   );
 }

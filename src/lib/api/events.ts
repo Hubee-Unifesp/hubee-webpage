@@ -16,6 +16,9 @@ import {
   type ApiEventSummary,
   type ApiTicketType,
   type CategorySummary,
+  TICKET_MODALITIES,
+  type TicketModality,
+  type TicketSaleStatus,
   type EventCategory,
   type EventDetails,
   type EventSearchFilters,
@@ -30,10 +33,22 @@ export const SELLING_OUT_THRESHOLD = 0.8;
 
 const CATEGORY_PREFIXES: readonly [string, EventCategory][] = [
   ["festa", "festas"],
+  ["balada", "festas"],
+  ["cervejada", "festas"],
   ["show", "shows"],
+  ["music", "shows"],
+  ["festival", "shows"],
+  ["concerto", "shows"],
+  ["karaoke", "shows"],
   ["palestra", "palestras"],
+  ["tecnologia", "palestras"],
+  ["workshop", "palestras"],
+  ["congresso", "palestras"],
   ["esporte", "esportes"],
+  ["campeonato", "esportes"],
+  ["torneio", "esportes"],
   ["academic", "academicos"],
+  ["simposio", "academicos"],
 ];
 
 const AGE_RATINGS: readonly AgeRating[] = ["L", "10", "12", "14", "16", "18"];
@@ -195,6 +210,7 @@ export function toEventoOrganizador(
     capacidade,
     ingressosVendidos,
     percentualVendido: calculateSoldPercentage(ingressosVendidos, capacidade),
+    photoUrl: item.photoUrl ?? null,
   };
 }
 
@@ -213,6 +229,7 @@ export function toDateParam(date: Date): string {
  */
 export function buildEventQueryParams(
   filters: EventSearchFilters,
+  now = new Date(),
 ): Record<string, string | number> {
   const params: Record<string, string | number> = { limit: 100 };
   const search = filters.search?.trim();
@@ -231,6 +248,8 @@ export function buildEventQueryParams(
       : startParam;
     params.startDate = startParam;
     params.endDate = endParam;
+  } else {
+    params.startDate = toDateParam(now);
   }
 
   return params;
@@ -246,8 +265,9 @@ const normalizeSearch = (text: string) =>
 export async function searchEvents(
   filters: EventSearchFilters,
   fallbackSummaries: readonly EventSummary[] = [],
+  now = new Date(),
 ): Promise<EventSummary[]> {
-  const params = buildEventQueryParams(filters);
+  const params = buildEventQueryParams(filters, now);
   const { data } = await apiClient.get<ApiEventPage>("/events", { params });
 
   const fallbackById = new Map(
@@ -305,6 +325,8 @@ export async function searchEvents(
     mapped = [...mapped, ...extraMatches];
   }
 
+  mapped = mapped.filter((event) => hasNotEnded(event, now));
+
   if (filters.categories && filters.categories.length > 0) {
     mapped = mapped.filter((event) =>
       filters.categories!.includes(event.category),
@@ -314,10 +336,14 @@ export async function searchEvents(
   return mapped;
 }
 
+export function hasNotEnded(event: Pick<EventSummary, "endDate">, now = new Date()): boolean {
+  return new Date(event.endDate).getTime() > now.getTime();
+}
+
 export async function getHomeEvents(now = new Date()): Promise<HomeEvents> {
   const { data } = await apiClient.get<ApiEventSummary[]>("/events/summary");
 
-  const upcoming = data.filter((event) => new Date(event.endDate) > now);
+  const upcoming = data.filter((event) => hasNotEnded(event, now));
   const summaries = upcoming.map(toEventSummary);
   const featuredIds = upcoming
     .filter((event) => event.featured)
@@ -447,9 +473,24 @@ export function isTicketTypeSoldOut(
   return false;
 }
 
+export function toTicketSaleStatus(
+  ticket: Pick<ApiTicketType, "onSale" | "salesStartDate" | "salesEndDate">,
+  soldOut: boolean,
+  now = new Date(),
+): TicketSaleStatus {
+  if (soldOut) return "sold-out";
+  const end = ticket.salesEndDate ? new Date(ticket.salesEndDate).getTime() : null;
+  if (end !== null && end <= now.getTime()) return "closed";
+  if (ticket.onSale === true) return "on-sale";
+  const start = ticket.salesStartDate ? new Date(ticket.salesStartDate).getTime() : null;
+  if (ticket.onSale === false || (start !== null && start > now.getTime())) return "upcoming";
+  return "on-sale";
+}
+
 export function toEventDetails(
   event: ApiEventDetail,
   eventSummary?: Pick<ApiEventSummary, "capacity" | "ticketsSold" | "minPrice">,
+  now = new Date(),
 ): EventDetails {
   return {
     id: event.id,
@@ -479,13 +520,38 @@ export function toEventDetails(
       id: ticket.id,
       batch: ticket.batch,
       price: Number(ticket.price),
+      modality: toTicketModality(ticket.modality, ticket.batch),
+      description: ticket.description?.trim() || null,
       soldOut: isTicketTypeSoldOut(ticket, eventSummary),
+      saleStatus: toTicketSaleStatus(ticket, isTicketTypeSoldOut(ticket, eventSummary), now),
+      batchName: ticket.batchName ?? null,
+      batchState: ticket.batchState ?? null,
+      salesStartDate: ticket.salesStartDate ?? null,
       available:
         typeof ticket.available === "number"
           ? Math.max(0, ticket.available)
           : null,
     })),
   };
+}
+
+const MODALITY_KEYWORDS: readonly [string, TicketModality][] = [
+  ["meia", "meia"],
+  ["estudante", "estudante"],
+  ["vip", "vip"],
+  ["cortesia", "cortesia"],
+];
+
+/** A modalidade da API manda, porque é ela que define a fila de venda. O nome só serve quando a API não informa. */
+export function toTicketModality(value: string | null | undefined, batch = ""): TicketModality {
+  const normalized = (value ?? "").trim().toLowerCase();
+  if (TICKET_MODALITIES.includes(normalized as TicketModality)) {
+    return normalized as TicketModality;
+  }
+
+  const batchText = normalizeSearch(batch);
+  const match = MODALITY_KEYWORDS.find(([keyword]) => new RegExp(`\\b${keyword}\\b`).test(batchText));
+  return match ? match[1] : "inteira";
 }
 
 export function toAgeRating(value: string | null | undefined): AgeRating | null {
@@ -513,6 +579,7 @@ function toListItemSummary(
     ...(event.organizerId ? { organizerId: event.organizerId } : {}),
     organizerName: event.organizerName || fallback?.organizerName || "Organização Hubee",
     venueName,
+    ...(event.venueCity || fallback?.city ? { city: event.venueCity || fallback?.city } : {}),
     startDate: event.startDate,
     endDate: event.endDate,
     price:
@@ -532,6 +599,7 @@ function toListItemSummary(
           ? Number(event.ticketsSold)
           : null
         : (fallback?.ticketsSold ?? null),
+    photoUrl: event.photoUrl ?? fallback?.photoUrl ?? null,
   };
 }
 
@@ -548,6 +616,7 @@ function toEventSummary(event: ApiEventSummary): EventSummary {
     category: toCategory(event.category),
     organizerName: event.organizerName,
     venueName,
+    ...(event.venueCity ? { city: event.venueCity } : {}),
     startDate: event.startDate,
     endDate: event.endDate,
     price:
@@ -563,6 +632,7 @@ function toEventSummary(event: ApiEventSummary): EventSummary {
       event.ticketsSold !== null && event.ticketsSold !== undefined
         ? Number(event.ticketsSold)
         : null,
+    photoUrl: event.photoUrl ?? null,
   };
 }
 
@@ -609,8 +679,18 @@ function buildHomeEvents(
       category,
       count: upcoming.filter((event) => event.category === category).length,
     })),
+    cities: listCities(upcoming),
     upcoming,
   };
+}
+
+export function listCities(events: readonly EventSummary[]): string[] {
+  const cities = new Map<string, string>();
+  for (const event of events) {
+    const city = event.city?.trim();
+    if (city && !cities.has(normalizeSearch(city))) cities.set(normalizeSearch(city), city);
+  }
+  return [...cities.values()].sort((a, b) => a.localeCompare(b, "pt-BR"));
 }
 
 function currentWeek(now: Date): { start: Date; end: Date } {

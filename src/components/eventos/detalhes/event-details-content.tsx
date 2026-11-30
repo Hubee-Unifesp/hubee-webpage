@@ -9,14 +9,16 @@ import { EventOrganizer } from "./event-organizer";
 import { EventPageShell, containerClassName } from "./event-page-shell";
 import { EventVenue } from "./event-venue";
 import { sectionTitleClassName } from "./section-card";
+import { ticketsIntro, visibleTicketTypes } from "./ticket-copy";
 import { TicketTypeList } from "./ticket-type-list";
 
 /** Página de detalhes do evento (GOL-140 / GOL-141). */
 export function EventDetailsContent({ event }: { event: EventDetails }) {
   const categoryLabel = categoryConfig[event.category].label;
+  const ticketTypes = visibleTicketTypes(event.ticketTypes);
   const highlightedTicketId =
-    event.ticketTypes.length > 1
-      ? [...event.ticketTypes].reverse().find((ticket) => !ticket.soldOut)?.id
+    ticketTypes.length > 1
+      ? [...ticketTypes].reverse().find((ticket) => ticket.saleStatus === "on-sale")?.id
       : undefined;
 
   return (
@@ -30,12 +32,13 @@ export function EventDetailsContent({ event }: { event: EventDetails }) {
           category={event.category}
           ageRating={event.ageRating}
           startDate={event.startDate}
+          endDate={event.endDate}
           photoUrl={event.photoUrl}
         />
 
         <div className={cn(containerClassName, "space-y-10 py-8 md:space-y-12 md:py-10")}>
           {event.description && (
-            <Section id="sobre" title="Um encontro para sentir.">
+            <Section id="sobre" title="Sobre o evento">
               <EventDescription description={event.description} />
             </Section>
           )}
@@ -53,12 +56,12 @@ export function EventDetailsContent({ event }: { event: EventDetails }) {
           )}
 
           <Section
-            id="ingressos"
+            id="ingressos disponíveis"
             title="Ingressos"
-            description="Escolha seu lugar nessa noite. O resto é com a música."
+            description={ticketsIntro(event)}
           >
             <TicketTypeList
-              ticketTypes={event.ticketTypes}
+              ticketTypes={ticketTypes}
               event={event}
               highlightedId={highlightedTicketId}
             />

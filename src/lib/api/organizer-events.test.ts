@@ -230,6 +230,7 @@ describe("getOrganizerEvents & toEventoOrganizador", () => {
         capacidade: 200,
         ingressosVendidos: 50,
         percentualVendido: 25,
+        photoUrl: null,
       },
     ]);
   });
@@ -381,6 +382,7 @@ const lote: LoteIngresso = {
   id: "lote-1",
   batch: "1º Lote",
   modality: "meia",
+  description: null,
   price: 40.5,
   quantity: 100,
   available: 70,

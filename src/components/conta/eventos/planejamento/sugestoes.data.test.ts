@@ -17,7 +17,7 @@ const sugestao = (overrides: Partial<SugestaoDespesa> = {}): SugestaoDespesa => 
   quantity: 4,
   unitPrice: 220,
   notes: "4 seguranças por 6 horas",
-  reason: "Controle de acesso para 300 pessoas.",
+  topic: "staff",
   ...overrides,
 });
 
@@ -26,9 +26,17 @@ describe("sugestões de despesas com IA", () => {
     const itens = criarItensSugestao([sugestao(), sugestao({ description: "Bartenders" })]);
 
     expect(itens.map(({ chave, selecionado }) => [chave, selecionado])).toEqual([
-      ["sugestao-0", true],
-      ["sugestao-1", true],
+      ["sugestao-0-segurancas", true],
+      ["sugestao-1-bartenders", true],
     ]);
+  });
+
+  it("mantém desmarcado o item que a pessoa desmarcou quando a lista volta da IA", () => {
+    const anteriores = criarItensSugestao([sugestao()]).map((item) => ({ ...item, selecionado: false }));
+
+    const itens = criarItensSugestao([sugestao(), sugestao({ description: "Limpeza" })], anteriores);
+
+    expect(itens.map((item) => item.selecionado)).toEqual([false, true]);
   });
 
   it("agrupa por grupo na ordem do orçamento e por categoria", () => {
@@ -62,7 +70,7 @@ describe("sugestões de despesas com IA", () => {
       { ...terceiro, selecionado: false },
     ]);
 
-    expect(resumo).toEqual({ quantidade: 2, total: 1159.97 });
+    expect(resumo).toEqual({ quantidade: 2, total: 1159.97, aCotar: 0 });
     expect(valorSugestao({ quantity: 3, unitPrice: 19.99 })).toBe(59.97);
   });
 
@@ -79,6 +87,14 @@ describe("sugestões de despesas com IA", () => {
     expect(sugestaoValida({ quantity: 0, unitPrice: 10 })).toBe(false);
     expect(sugestaoValida({ quantity: Number.NaN, unitPrice: 10 })).toBe(false);
     expect(sugestaoValida({ quantity: 1, unitPrice: -1 })).toBe(false);
+    expect(sugestaoValida({ quantity: 1, unitPrice: null })).toBe(true);
+  });
+
+  it("conta itens sem valor como a cotar e os envia com valor zero", () => {
+    const itens = criarItensSugestao([sugestao(), sugestao({ description: "Limpeza", unitPrice: null })]);
+
+    expect(resumoSelecionado(itens)).toEqual({ quantidade: 2, total: 880, aCotar: 1 });
+    expect(paraPayload(itens[1])).toMatchObject({ unitPrice: 0, quoted: false });
   });
 
   it("monta a despesa como item comum, sem cotação e pendente", () => {

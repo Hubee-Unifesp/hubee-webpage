@@ -24,6 +24,8 @@ import {
   soldRatio,
   toAgeRating,
   toCategory,
+  toTicketModality,
+  toTicketSaleStatus,
   type EventSummary,
 } from "./events";
 import type {
@@ -166,15 +168,27 @@ describe("getEventById", () => {
           id: "a1b2c3d4-0001-4a5b-8c6d-7e8f9a0b1c2d",
           batch: "1º Lote",
           price: 60,
+          modality: "inteira",
+          description: null,
           soldOut: true,
+          saleStatus: "sold-out",
+          salesStartDate: null,
           available: null,
+          batchName: null,
+          batchState: null,
         },
         {
           id: "a1b2c3d4-0002-4a5b-8c6d-7e8f9a0b1c2d",
           batch: "2º Lote",
           price: 80,
+          modality: "inteira",
+          description: null,
           soldOut: false,
+          saleStatus: "on-sale",
+          salesStartDate: null,
           available: null,
+          batchName: null,
+          batchState: null,
         },
       ],
     });
@@ -264,8 +278,8 @@ describe("getEventById", () => {
     const result = await getEventById(EVENT_ID);
 
     expect(result?.ticketTypes).toEqual([
-      { id: "lote-1", batch: "1º Lote", price: 60, soldOut: true, available: 0 },
-      { id: "lote-2", batch: "2º Lote", price: 80, soldOut: false, available: 7 },
+      { id: "lote-1", batch: "1º Lote", price: 60, modality: "inteira", description: null, soldOut: true, saleStatus: "sold-out", salesStartDate: null, available: 0, batchName: null, batchState: null },
+      { id: "lote-2", batch: "2º Lote", price: 80, modality: "inteira", description: null, soldOut: false, saleStatus: "on-sale", salesStartDate: null, available: 7, batchName: null, batchState: null },
     ]);
   });
 
@@ -406,11 +420,12 @@ describe("getHomeEvents", () => {
     expect(home.free.map((e) => e.id)).toEqual([
       "22222222-2222-4222-8222-222222222222",
     ]);
+    expect(home.cities).toEqual(["São José dos Campos", "São Paulo"]);
   });
 });
 
 describe("searchEvents (GOL-135)", () => {
-  it("monta query params sem enviar category literal e filtra categorias via toCategory (incluindo 'festa' e 'Música' em 'outros')", async () => {
+  it("monta query params sem enviar category literal e filtra categorias via toCategory (incluindo 'festa' e texto livre desconhecido em 'outros')", async () => {
     const pageResponse: ApiEventPage = {
       data: [
         {
@@ -436,7 +451,7 @@ describe("searchEvents (GOL-135)", () => {
           venueId: "venue-1",
           startDate: "2026-10-30T19:00:00.000Z",
           endDate: "2026-10-30T23:00:00.000Z",
-          category: "Música",
+          category: "Conferência",
           featured: false,
           venueName: "Arena Unifesp",
           venueCity: "São José dos Campos",
@@ -491,6 +506,7 @@ describe("searchEvents (GOL-135)", () => {
         endDate,
       },
       fallback,
+      new Date("2026-10-29T12:00:00.000Z"),
     );
 
     expect(apiGet).toHaveBeenCalledWith("/events", {
@@ -504,16 +520,94 @@ describe("searchEvents (GOL-135)", () => {
     });
     expect(resultsFestas.map((r) => r.id)).toEqual([EVENT_ID]);
 
-    const resultsOutros = await searchEvents({
-      categories: ["outros"],
-    });
+    const resultsOutros = await searchEvents(
+      { categories: ["outros"] },
+      [],
+      new Date("2026-10-29T12:00:00.000Z"),
+    );
     expect(resultsOutros.map((r) => r.id)).toEqual([
       "33333333-3333-4333-8333-333333333333",
     ]);
   });
 });
 
+describe("searchEvents sem eventos encerrados", () => {
+  const now = new Date("2026-11-29T15:00:00.000Z");
+
+  it("pede à API só eventos que ainda não terminaram e descarta os que já acabaram", async () => {
+    const pageResponse: ApiEventPage = {
+      data: [
+        {
+          id: "past",
+          name: "Karaokê da Atlética",
+          description: null,
+          organizerId: "org-1",
+          venueId: "venue-1",
+          startDate: "2026-10-10T22:00:00.000Z",
+          endDate: "2026-10-11T03:00:00.000Z",
+          category: "shows",
+          featured: false,
+        },
+        {
+          id: "future",
+          name: "Festival Hubee de Música",
+          description: null,
+          organizerId: "org-1",
+          venueId: "venue-1",
+          startDate: "2026-12-12T21:00:00.000Z",
+          endDate: "2026-12-14T02:59:00.000Z",
+          category: "Música",
+          featured: true,
+        },
+      ],
+      meta: { page: 1, limit: 100, total: 2, totalPages: 1 },
+    };
+    apiGet.mockResolvedValue({ data: pageResponse });
+
+    const results = await searchEvents({ categories: ["shows"] }, [], now);
+
+    expect(apiGet).toHaveBeenCalledWith("/events", {
+      params: { limit: 100, startDate: "2026-11-29" },
+    });
+    expect(results.map((event) => event.id)).toEqual(["future"]);
+  });
+});
+
+describe("toTicketSaleStatus", () => {
+  const now = new Date("2026-11-30T12:00:00.000Z");
+
+  it("segue o onSale da API, que libera um lote por vez em cada modalidade", () => {
+    expect(toTicketSaleStatus({ onSale: true }, false, now)).toBe("on-sale");
+    expect(toTicketSaleStatus({ onSale: false }, false, now)).toBe("upcoming");
+  });
+
+  it("esgotado e encerrado vencem o onSale", () => {
+    expect(toTicketSaleStatus({ onSale: false }, true, now)).toBe("sold-out");
+    expect(toTicketSaleStatus({ onSale: false, salesEndDate: "2026-11-29T12:00:00.000Z" }, false, now)).toBe("closed");
+  });
+
+  it("sem onSale, usa a janela de vendas do lote", () => {
+    expect(toTicketSaleStatus({ salesStartDate: "2026-12-01T12:00:00.000Z" }, false, now)).toBe("upcoming");
+    expect(toTicketSaleStatus({}, false, now)).toBe("on-sale");
+  });
+});
+
 describe("helpers de eventos e filtros", () => {
+  it("normaliza categorias legadas em texto livre", () => {
+    expect(toCategory("Música")).toBe("shows");
+    expect(toCategory("Festival")).toBe("shows");
+    expect(toCategory("Tecnologia")).toBe("palestras");
+    expect(toCategory("Campeonato")).toBe("esportes");
+  });
+
+  it("usa a modalidade da API e só cai no nome do lote quando ela não vem", () => {
+    expect(toTicketModality("vip", "Camarote")).toBe("vip");
+    expect(toTicketModality("inteira", "1º Lote - Meia")).toBe("inteira");
+    expect(toTicketModality(undefined, "1º Lote - Meia")).toBe("meia");
+    expect(toTicketModality(undefined, "Lote VIP")).toBe("vip");
+    expect(toTicketModality(undefined, "Lote Meiatarde")).toBe("inteira");
+  });
+
   it("normaliza categorias e classificacoes indicativas", () => {
     expect(toCategory("Acadêmicos")).toBe("academicos");
     expect(toCategory("Desconhecida")).toBe("outros");

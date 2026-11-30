@@ -2,6 +2,7 @@
 
 import { useId, useState, type ComponentProps } from "react";
 import { CalendarDays } from "lucide-react";
+import type { Matcher } from "react-day-picker";
 import { ptBR } from "react-day-picker/locale";
 import { Button } from "@/components/ui/button";
 import { Calendar } from "@/components/ui/calendar";
@@ -52,7 +53,16 @@ interface DateTimePickerProps extends TriggerProps {
   placeholder?: string;
   clearable?: boolean;
   mesInicial?: string;
+  /** Dias antes de `minimo` ou depois de `maximo` (formato `datetime-local`) ficam desabilitados. */
+  minimo?: string;
+  maximo?: string;
   className?: string;
+}
+
+function diasForaDoLimite(minimo?: string, maximo?: string): Matcher[] {
+  const inicio = minimo ? separar(minimo).data : undefined;
+  const fim = maximo ? separar(maximo).data : undefined;
+  return [...(inicio ? [{ before: inicio }] : []), ...(fim ? [{ after: fim }] : [])];
 }
 
 export function DateTimePicker({
@@ -63,6 +73,8 @@ export function DateTimePicker({
   placeholder = "Selecione data e horário",
   clearable = false,
   mesInicial,
+  minimo,
+  maximo,
   className,
   ...triggerProps
 }: DateTimePickerProps) {
@@ -103,6 +115,7 @@ export function DateTimePicker({
           selected={data}
           required={!clearable}
           defaultMonth={data ?? (mesInicial ? separar(mesInicial).data : undefined)}
+          disabled={diasForaDoLimite(minimo, maximo)}
           onSelect={(dia: Date | undefined) => onChange(dia ? juntar(dia, horario) : "")}
           className="p-0 [--cell-size:--spacing(10)]"
         />

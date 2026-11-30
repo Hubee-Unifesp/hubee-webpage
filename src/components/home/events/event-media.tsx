@@ -1,3 +1,5 @@
+import type { ReactNode } from "react";
+import Image from "next/image";
 import { cn } from "@/lib/utils";
 import type { EventCategory } from "@/lib/api/events";
 import { categoryConfig } from "./categories.config";
@@ -53,15 +55,40 @@ export function DateBadge({ date, className }: { date: string; className?: strin
   );
 }
 
-interface EventMediaProps {
+export interface EventCoverProps {
+  photoUrl?: string | null;
+  capa?: ReactNode;
+}
+
+export function EventCover({ photoUrl, capa, sizes }: EventCoverProps & { sizes: string }) {
+  if (capa) return capa;
+  if (!photoUrl) return null;
+  return <Image src={photoUrl} alt="" fill unoptimized sizes={sizes} className="-z-10 object-cover" />;
+}
+
+interface EventMediaProps extends EventCoverProps {
   category: EventCategory;
   startDate: string;
   soldOut?: boolean;
   className?: string;
 }
 
-export function EventMedia({ category, startDate, soldOut, className }: EventMediaProps) {
+export function EventMedia({ category, startDate, soldOut, className, photoUrl, capa }: EventMediaProps) {
   const { icon: Icon, mediaClassName, patternClassName } = categoryConfig[category];
+
+  if (capa || photoUrl) {
+    return (
+      <div className={cn("relative isolate overflow-hidden", mediaClassName, soldOut && "opacity-60", className)}>
+        <EventCover photoUrl={photoUrl} capa={capa} sizes="(min-width: 768px) 33vw, 100vw" />
+        <DateBadge date={startDate} />
+        {soldOut && (
+          <span className="absolute top-3 right-3 rounded-full bg-hubee-neutral-50 px-2.5 py-1 text-xs font-semibold text-hubee-neutral-500">
+            Esgotado
+          </span>
+        )}
+      </div>
+    );
+  }
 
   return (
     <div

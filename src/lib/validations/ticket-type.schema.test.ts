@@ -18,8 +18,8 @@ const valid: TicketTypeFormInputs = {
   quantity: "200",
 };
 
-function errors(overrides: Partial<TicketTypeFormInputs>, vendidos = 0) {
-  const result = buildTicketTypeSchema(vendidos).safeParse({ ...valid, ...overrides });
+function errors(overrides: Partial<TicketTypeFormInputs>, vendidos = 0, fimEvento: string | null = null) {
+  const result = buildTicketTypeSchema(vendidos, fimEvento).safeParse({ ...valid, ...overrides });
   return result.success ? {} : Object.fromEntries(result.error.issues.map((issue) => [issue.path[0], issue.message]));
 }
 
@@ -139,6 +139,17 @@ describe("ticketTypeSchema", () => {
     it("recusa data inválida", () => {
       expect(errors({ salesStartDate: "ontem" }).salesStartDate).toBe("Data inválida.");
     });
+
+    it("não deixa as vendas passarem do fim do evento", () => {
+      const fimEvento = new Date(2026, 11, 21, 4, 0).toISOString();
+      expect(errors({ salesStartDate: "2026-12-21T04:00" }, 0, fimEvento).salesStartDate).toBe(
+        "O início das vendas deve ser antes do fim do evento.",
+      );
+      expect(errors({ salesEndDate: "2026-12-21T05:00" }, 0, fimEvento).salesEndDate).toBe(
+        "O fim das vendas não pode ser depois do término do evento.",
+      );
+      expect(errors({ salesStartDate: "2026-12-01T09:00", salesEndDate: "2026-12-21T04:00" }, 0, fimEvento)).toEqual({});
+    });
   });
 });
 
@@ -147,6 +158,7 @@ describe("toLotePayload", () => {
     const values = ticketTypeSchema.parse({
       batch: "  VIP Pista  ",
       modality: "vip",
+      description: "  Área em frente ao palco.  ",
       price: "1.250,50",
       quantity: "30",
       salesStartDate: "2026-11-10T09:00",
@@ -156,10 +168,33 @@ describe("toLotePayload", () => {
     expect(toLotePayload(values)).toEqual({
       batch: "VIP Pista",
       modality: "vip",
+      description: "Área em frente ao palco.",
       price: 1250.5,
       quantity: 30,
       salesStartDate: new Date("2026-11-10T09:00").toISOString(),
       salesEndDate: null,
     });
+  });
+});
+
+describe("descrição do lote", () => {
+  it("envia null quando a descrição fica em branco", () => {
+    const values = ticketTypeSchema.parse({
+      batch: "1º Lote",
+      modality: "inteira",
+      description: "   ",
+      price: "10",
+      quantity: "10",
+      salesStartDate: "",
+      salesEndDate: "",
+    });
+
+    expect(toLotePayload(values).description).toBeNull();
+  });
+
+  it("recusa descrição com mais de 500 caracteres", () => {
+    expect(errors({ description: "a".repeat(501) }).description).toBe(
+      "A descrição deve ter no máximo 500 caracteres.",
+    );
   });
 });

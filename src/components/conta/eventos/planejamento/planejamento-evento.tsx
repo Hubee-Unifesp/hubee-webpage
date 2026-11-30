@@ -1,19 +1,19 @@
 "use client";
 
-import { useMemo, useRef, useState } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ChevronRight, RotateCw } from "lucide-react";
 import { formatEventDate } from "@/components/home/events/format";
 import { useToast } from "@/components/toast";
 import { useAnalisePlanejamento } from "@/hooks/useAnalisePlanejamento";
-import { usePlanejamentoEvento } from "@/hooks/usePlanejamentoEvento";
+import { usePlanejamentoEvento, type MudancaNaLinha } from "@/hooks/usePlanejamentoEvento";
 import { getApiErrorMessage } from "@/lib/api/errors";
 import { cn } from "@/lib/utils";
 import type { AcaoInsight, DespesaPlanejamento, DespesaPlanejamentoPayload, GrupoDespesa } from "@/types/planejamento";
 import { AnalisePlanejamento } from "./analise-planejamento";
 import { assinaturaPlanejamento } from "./analise.data";
-import { CronogramaPagamentos } from "./cronograma-pagamentos";
+import { CalendarioPlanejamento } from "./calendario-planejamento";
 import { DespesaFormModal, type NovaDespesaContexto } from "./despesa-form-modal";
 import { DespesasLista, type AbaDespesas } from "./despesas-lista";
 import { DestinoDinheiro } from "./destino-dinheiro";
@@ -21,13 +21,16 @@ import { botaoPrimarioClassName, painelClassName, textoSecundarioClassName } fro
 import { ExcluirDespesaModal } from "./excluir-despesa-modal";
 import { formatarNumero, type FiltroDespesas } from "./planejamento.data";
 import { PontoEquilibrio } from "./ponto-equilibrio";
-import { SugestoesDespesasPainel } from "./sugestoes-despesas-painel";
+import { EntrevistaOrcamentoPainel } from "./entrevista-orcamento-painel";
+import { VendasPlanejamento } from "./vendas-planejamento";
+import { contextoDatasLote } from "../lotes/lote-datas";
+import { LotesIngressosPanel, versaoDosLotes } from "../lotes/lotes-ingressos-panel";
 
 type VisaoPlanejamento = "orcamento" | "cronograma";
 
 const VISOES: readonly { id: VisaoPlanejamento; rotulo: string }[] = [
   { id: "orcamento", rotulo: "Orçamento" },
-  { id: "cronograma", rotulo: "Cronograma" },
+  { id: "cronograma", rotulo: "Calendário" },
 ];
 
 interface PlanejamentoEventoProps {
@@ -132,6 +135,10 @@ export function PlanejamentoEvento({ eventoId }: PlanejamentoEventoProps) {
   const toast = useToast();
   const planejamento = usePlanejamentoEvento(eventoId);
   const analise = useAnalisePlanejamento(eventoId);
+  const { recarregarLotes } = planejamento;
+  const recarregarLotesDoResumo = useCallback(() => {
+    void recarregarLotes().catch(() => undefined);
+  }, [recarregarLotes]);
   const { dados, totais } = planejamento;
   const router = useRouter();
   const listaRef = useRef<HTMLElement>(null);
@@ -175,6 +182,8 @@ export function PlanejamentoEvento({ eventoId }: PlanejamentoEventoProps) {
   }
 
   const { evento } = dados;
+  const lotesSomenteLeitura = evento.status === "cancelled";
+  const contextoDatas = contextoDatasLote(evento, dados.lotesVenda);
 
   function abrirCriacao(grupo: GrupoDespesa, categoria?: string) {
     setEmEdicao(null);
@@ -206,7 +215,7 @@ export function PlanejamentoEvento({ eventoId }: PlanejamentoEventoProps) {
       );
       setSugestoesAbertas(false);
     } catch (error) {
-      toast.error(getApiErrorMessage(error, "Não foi possível adicionar as despesas sugeridas."));
+      toast.error(getApiErrorMessage(error, "Não foi possível adicionar as despesas ao orçamento."));
       throw error;
     }
   }
@@ -261,10 +270,7 @@ export function PlanejamentoEvento({ eventoId }: PlanejamentoEventoProps) {
     }
   }
 
-  async function alterarNaLinha(
-    id: string,
-    mudanca: Pick<DespesaPlanejamentoPayload, "quoted"> | Pick<DespesaPlanejamentoPayload, "paymentStatus">,
-  ) {
+  async function alterarNaLinha(id: string, mudanca: MudancaNaLinha) {
     const despesa = despesas.find((item) => item.id === id);
     if (!despesa) return;
     try {
@@ -310,6 +316,18 @@ export function PlanejamentoEvento({ eventoId }: PlanejamentoEventoProps) {
         <div role="tabpanel" id={`painel-${visao}`} aria-labelledby={`visao-${visao}`} className="grid min-w-0 gap-4 lg:grid-cols-3">
           {visao === "orcamento" ? (
             <>
+              <VendasPlanejamento
+                className="lg:col-span-3"
+                eventoId={eventoId}
+                status={evento.status}
+                lotes={dados.lotes}
+                lotesVenda={dados.lotesVenda}
+                despesaTotal={totais.total}
+                itensDespesa={totais.itens}
+                publicoEsperado={evento.expectedAudience}
+                onCriarLote={lotesSomenteLeitura ? undefined : planejamento.criarLote}
+                contextoDatas={contextoDatas}
+              />
               <div className="min-w-0 lg:col-span-2">
                 <PontoEquilibrio
                   eventoId={eventoId}
@@ -324,6 +342,14 @@ export function PlanejamentoEvento({ eventoId }: PlanejamentoEventoProps) {
                 />
               </div>
               <DestinoDinheiro despesas={despesas} totais={totais} onFiltrar={filtrarPendencias} />
+              <div className="min-w-0 lg:col-span-3">
+                <LotesIngressosPanel
+                  eventoId={eventoId}
+                  versao={versaoDosLotes(dados.lotesVenda)}
+                  somenteLeitura={lotesSomenteLeitura}
+                  onCategoriasChange={recarregarLotesDoResumo}
+                />
+              </div>
               <AnalisePlanejamento
                 className="lg:col-span-3"
                 estado={analise.estado}
@@ -349,11 +375,21 @@ export function PlanejamentoEvento({ eventoId }: PlanejamentoEventoProps) {
                 onExcluir={setEmExclusao}
                 onAlternarCotado={(id, quoted) => alterarNaLinha(id, { quoted })}
                 onAlternarPago={(id, pago) => alterarNaLinha(id, { paymentStatus: pago ? "pago" : "pendente" })}
+                onEditarValores={(id, valores) => alterarNaLinha(id, valores)}
               />
             </>
           ) : (
             <div className="min-w-0 lg:col-span-3">
-              <CronogramaPagamentos eventoId={eventoId} dataEvento={evento.startDate} despesas={despesas} />
+              <CalendarioPlanejamento
+                eventoId={eventoId}
+                evento={evento}
+                lotes={dados.lotesVenda}
+                despesas={despesas}
+                onFiltrar={(novo) => {
+                  setVisao("orcamento");
+                  requestAnimationFrame(() => filtrarPendencias(novo));
+                }}
+              />
             </div>
           )}
         </div>
@@ -368,11 +404,12 @@ export function PlanejamentoEvento({ eventoId }: PlanejamentoEventoProps) {
         categoriasExistentes={categoriasExistentes}
         onSubmit={salvar}
       />
-      <SugestoesDespesasPainel
+      <EntrevistaOrcamentoPainel
         eventoId={eventoId}
         open={sugestoesAbertas}
         onOpenChange={setSugestoesAbertas}
         onAdicionar={adicionarSugestoes}
+        despesas={despesas}
       />
       <ExcluirDespesaModal despesa={emExclusao} onClose={() => setEmExclusao(null)} onConfirm={excluir} />
     </div>

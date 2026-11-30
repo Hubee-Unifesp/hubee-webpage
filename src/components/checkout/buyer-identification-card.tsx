@@ -19,6 +19,9 @@ interface BuyerIdentificationCardProps {
   useAccountData: boolean;
   onToggleAccountData: (checked: boolean) => void;
   disabled?: boolean;
+  /** O CPF vem da conta (ou do perfil sendo completado) e não pode ser editado aqui. */
+  cpfDaConta?: boolean;
+  cpfDoPerfilNovo?: boolean;
 }
 
 /** Card "1. Identificação do Comprador" do fluxo de Checkout (GOL-180). */
@@ -29,6 +32,8 @@ export function BuyerIdentificationCard({
   useAccountData,
   onToggleAccountData,
   disabled = false,
+  cpfDaConta = false,
+  cpfDoPerfilNovo = false,
 }: BuyerIdentificationCardProps) {
   return (
     <ContaCard
@@ -90,6 +95,13 @@ export function BuyerIdentificationCard({
             label="CPF"
             labelClassName={fieldLabelClassName}
             error={errors.cpf?.message}
+            description={
+              cpfDaConta || cpfDoPerfilNovo ? (
+                <span className="text-[11px] text-hubee-neutral-300 dark:text-hubee-200">
+                  {cpfDoPerfilNovo ? "Mesmo CPF informado em Complete seu perfil." : "CPF da sua conta. Ele não pode ser alterado."}
+                </span>
+              ) : undefined
+            }
           >
             <Controller
               control={control}
@@ -100,6 +112,8 @@ export function BuyerIdentificationCard({
                   inputMode="numeric"
                   autoComplete="off"
                   placeholder="000.000.000-00"
+                  readOnly={cpfDaConta || cpfDoPerfilNovo}
+                  aria-readonly={cpfDaConta || cpfDoPerfilNovo || undefined}
                   className={fieldInputClassName}
                   name={field.name}
                   ref={field.ref}
@@ -138,6 +152,7 @@ export function BuyerIdentificationCard({
             />
           </AuthField>
         </div>
+
       </fieldset>
     </ContaCard>
   );

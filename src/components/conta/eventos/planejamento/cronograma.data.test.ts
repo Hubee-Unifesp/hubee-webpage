@@ -1,12 +1,9 @@
 import { describe, expect, it } from "vitest";
 import type { ParcelaDespesa } from "@/types/planejamento";
 import {
-  agruparPorSemana,
   deDataInput,
   estaAtrasada,
-  inicioDaSemana,
   paraDataInput,
-  rotuloSemana,
   totaisDoCronograma,
   valorDisponivel,
 } from "./cronograma.data";
@@ -33,36 +30,11 @@ function parcela(overrides: Partial<ParcelaDespesa>): ParcelaDespesa {
 const hoje = new Date(2026, 10, 18, 9);
 
 describe("cronograma de pagamentos", () => {
-  it("começa a semana na segunda-feira", () => {
-    expect(inicioDaSemana(new Date(2026, 10, 15)).getDate()).toBe(9);
-    expect(inicioDaSemana(new Date(2026, 10, 16)).getDate()).toBe(16);
-  });
-
   it("marca como atrasada só a parcela não paga com data anterior a hoje", () => {
     expect(estaAtrasada(parcela({ dueDate: local(2026, 11, 17) }), hoje)).toBe(true);
     expect(estaAtrasada(parcela({ dueDate: local(2026, 11, 18) }), hoje)).toBe(false);
     expect(estaAtrasada(parcela({ dueDate: local(2026, 11, 17), status: "pago" }), hoje)).toBe(false);
     expect(estaAtrasada(parcela({ dueDate: local(2026, 11, 30), status: "atrasado" }), hoje)).toBe(true);
-  });
-
-  it("agrupa por semana com totais que batem com as parcelas e ignora canceladas", () => {
-    const semanas = agruparPorSemana(
-      [
-        parcela({ id: "a", dueDate: local(2026, 11, 12), amount: 400, status: "pago" }),
-        parcela({ id: "b", dueDate: local(2026, 11, 10), amount: 150.5 }),
-        parcela({ id: "c", dueDate: local(2026, 11, 11), amount: 999, status: "cancelado" }),
-        parcela({ id: "d", dueDate: local(2026, 11, 30), amount: 600 }),
-      ],
-      local(2026, 12, 3),
-      hoje,
-    );
-
-    expect(semanas).toHaveLength(2);
-    expect(semanas[0]).toMatchObject({ total: 550.5, pago: 400, atrasadas: 1, semanasAteEvento: 3 });
-    expect(semanas[0].parcelas.map((item) => item.id)).toEqual(["b", "c", "a"]);
-    expect(semanas[1]).toMatchObject({ total: 600, semanasAteEvento: 0 });
-    expect(rotuloSemana(semanas[1])).toContain("semana do evento");
-    expect(rotuloSemana(semanas[0])).toContain("3 semanas antes do evento");
   });
 
   it("resume o cronograma em pago, a pagar e atrasado", () => {

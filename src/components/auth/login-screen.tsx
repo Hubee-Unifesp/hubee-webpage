@@ -7,6 +7,7 @@ import type { LoginFormInputs } from "@/lib/validations/auth.schema";
 import { LoginForm } from "./login-form";
 import { login } from "@/lib/api/auth";
 import { useAuth } from "@/contexts/AuthContext";
+import { safeRedirectPath, withRedirect } from "@/lib/auth/redirect";
 
 export function LoginScreen() {
   const [isLoading, setIsLoading] = useState(false);
@@ -14,6 +15,7 @@ export function LoginScreen() {
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
   const searchParams = useSearchParams();
   const { loginState } = useAuth();
+  const redirectPath = safeRedirectPath(searchParams.get("redirect"));
 
   function clearMessages() {
     setError(null);
@@ -31,14 +33,7 @@ export function LoginScreen() {
       setSuccessMessage("Login efetuado com sucesso. Redirecionando...");
 
       setTimeout(() => {
-        const redirectUrl = searchParams.get("redirect");
-        
-        if (redirectUrl && redirectUrl.startsWith("/")) {
-          window.location.href = redirectUrl;
-        } else {
-          // eslint-disable-next-line @next/next/no-location-assign-relative-destination
-          window.location.href = "/";
-        }
+        window.location.href = redirectPath ?? "/";
       }, 1500);
 
     } catch (err) {
@@ -59,6 +54,7 @@ export function LoginScreen() {
       isLoading={isLoading}
       error={error}
       successMessage={successMessage}
+      registerHref={withRedirect("/cadastro", redirectPath)}
     />
   );
 }

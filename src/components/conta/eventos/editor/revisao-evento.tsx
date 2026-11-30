@@ -1,13 +1,18 @@
 "use client";
 
+import { useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { Check, CircleAlert, CircleMinus } from "lucide-react";
+import { Check, CircleAlert, CircleMinus, Copy, ExternalLink } from "lucide-react";
+import { useToast } from "@/components/toast";
+import { Input } from "@/components/ui/input";
 import { EventMedia } from "@/components/home/events/event-media";
 import { formatEventDate, formatPrice } from "@/components/home/events/format";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+import type { EstadoResumoPlanejamento } from "@/hooks/useResumoPlanejamento";
 import type { EventoEditavel, LocalEvento } from "@/types/evento-editor";
+import { CoberturaLotes } from "../planejamento/cobertura-lotes";
 import {
   acoesEtapaClassName,
   botaoPrimarioClassName,
@@ -22,6 +27,7 @@ interface RevisaoEventoProps {
   local: LocalEvento | null;
   somenteLeitura: boolean;
   acabouDePublicar: boolean;
+  resumoPlanejamento: EstadoResumoPlanejamento;
   onVoltar: () => void;
   onPublicar: () => void;
 }
@@ -41,11 +47,58 @@ function getMensagemVendas(salesStartDate: string | null): string {
   return "Ele já aparece na busca e os ingressos já podem ser comprados.";
 }
 
+function EventoPublicadoAcoes({ eventoId }: { eventoId: string }) {
+  const toast = useToast();
+  const [copiado, setCopiado] = useState(false);
+  const [linkManual, setLinkManual] = useState<string | null>(null);
+  const href = `/eventos/${eventoId}`;
+
+  async function copiarLink() {
+    const url = new URL(href, window.location.origin).href;
+    try {
+      await navigator.clipboard.writeText(url);
+      setCopiado(true);
+      setLinkManual(null);
+      toast.success("Link do evento copiado para a área de transferência.");
+    } catch {
+      setCopiado(false);
+      setLinkManual(url);
+      toast.error("Não foi possível copiar automaticamente. Selecione e copie o link abaixo.");
+    }
+  }
+
+  return (
+    <section aria-label="Divulgar evento publicado" className={cartaoClassName}>
+      <h2 className="text-base font-semibold">Seu evento está pronto para divulgar</h2>
+      <p className="mt-1 text-sm">Confira a página que o público vai acessar e compartilhe o link.</p>
+      <div className="mt-4 flex flex-col gap-2 sm:flex-row sm:flex-wrap">
+        <Button asChild className={botaoPrimarioClassName}>
+          <Link href={href} target="_blank" rel="noopener noreferrer">
+            <ExternalLink aria-hidden="true" className="size-4" />
+            Ver página pública<span className="sr-only"> (abre em nova aba)</span>
+          </Link>
+        </Button>
+        <Button type="button" onClick={() => void copiarLink()} className={botaoSecundarioClassName}>
+          {copiado ? <Check aria-hidden="true" className="size-4" /> : <Copy aria-hidden="true" className="size-4" />}
+          {copiado ? "Link copiado" : "Copiar link"}
+        </Button>
+      </div>
+      {linkManual && (
+        <div className="mt-3 space-y-1">
+          <label htmlFor="evento-link-publico" className="text-sm font-medium">Link público do evento</label>
+          <Input id="evento-link-publico" value={linkManual} readOnly onFocus={(event) => event.target.select()} />
+        </div>
+      )}
+    </section>
+  );
+}
+
 export function RevisaoEvento({
   evento,
   local,
   somenteLeitura,
   acabouDePublicar,
+  resumoPlanejamento,
   onVoltar,
   onPublicar,
 }: RevisaoEventoProps) {
@@ -68,10 +121,14 @@ export function RevisaoEvento({
         </p>
       )}
 
+      {evento.status === "published" && <EventoPublicadoAcoes eventoId={evento.id} />}
+
+      <CoberturaLotes eventoId={evento.id} estado={resumoPlanejamento} />
+
       <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]">
         <section aria-labelledby="revisao-titulo" className={cartaoClassName}>
           <h2 id="revisao-titulo" className="text-base font-semibold">
-            Antes de publicar
+            {evento.status === "published" ? "Dados do evento" : "Antes de publicar"}
           </h2>
           <ul className="mt-3">
             {pendencias.map((item) => {

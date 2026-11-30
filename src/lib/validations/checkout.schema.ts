@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { emailField } from "./auth.schema";
+import { isNotFutureDate, isValidCpf, isValidIsoDate } from "./profile.schema";
 
 export const paymentMethods = ["pix", "card"] as const;
 export type PaymentMethod = (typeof paymentMethods)[number];
@@ -57,9 +58,14 @@ export const checkoutSchema = z
         error: "Informe o nome e o sobrenome do comprador.",
       }),
     email: emailField,
-    cpf: z.string().refine((value) => onlyDigits(value).length === 11, {
-      error: "Informe um CPF válido com 11 dígitos.",
-    }),
+    cpf: z
+      .string()
+      .refine((value) => onlyDigits(value).length === 11, {
+        error: "Informe um CPF válido com 11 dígitos.",
+      })
+      .refine((value) => onlyDigits(value).length !== 11 || isValidCpf(onlyDigits(value)), {
+        error: "CPF inválido.",
+      }),
     phone: z.string().refine(
       (value) => {
         const length = onlyDigits(value).length;
@@ -69,6 +75,10 @@ export const checkoutSchema = z
         error: "Informe um telefone válido com DDD.",
       },
     ),
+    requireProfileCpf: z.boolean(),
+    profileCpf: z.string(),
+    requireBirthDate: z.boolean(),
+    birthDate: z.string(),
     paymentMethod: z.enum(paymentMethods),
     cardNumber: z.string(),
     cardHolder: z.string(),
@@ -77,6 +87,26 @@ export const checkoutSchema = z
     acceptTerms: z.boolean().refine((value) => value === true, {
       error: "Você precisa aceitar os Termos de Uso e a Política de Cancelamento.",
     }),
+  })
+  .superRefine((data, ctx) => {
+    if (!data.requireProfileCpf) return;
+    const cpf = onlyDigits(data.profileCpf);
+    if (cpf.length !== 11) {
+      ctx.addIssue({ code: "custom", path: ["profileCpf"], message: "Informe um CPF válido com 11 dígitos." });
+    } else if (!isValidCpf(cpf)) {
+      ctx.addIssue({ code: "custom", path: ["profileCpf"], message: "CPF inválido." });
+    }
+  })
+  .superRefine((data, ctx) => {
+    if (!data.requireBirthDate) return;
+    const birthDate = data.birthDate.trim();
+    if (!birthDate) {
+      ctx.addIssue({ code: "custom", path: ["birthDate"], message: "Informe sua data de nascimento." });
+    } else if (!isValidIsoDate(birthDate)) {
+      ctx.addIssue({ code: "custom", path: ["birthDate"], message: "Data de nascimento inválida." });
+    } else if (!isNotFutureDate(birthDate)) {
+      ctx.addIssue({ code: "custom", path: ["birthDate"], message: "A data de nascimento não pode estar no futuro." });
+    }
   })
   .superRefine((data, ctx) => {
     if (data.paymentMethod !== "card") return;

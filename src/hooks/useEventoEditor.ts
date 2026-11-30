@@ -12,7 +12,7 @@ import { createLote, deleteLote, updateLote } from "@/lib/api/ticket-types";
 import { createLocal, getLocais } from "@/lib/api/venues";
 import { useOrganizacaoAtiva } from "@/hooks/useMeusEventos";
 import type { EventoEditavel, EventoPayload, LocalEvento, LocalPayload } from "@/types/evento-editor";
-import type { LotePayload } from "@/types/lote-ingresso";
+import type { LoteIngresso, LotePayload } from "@/types/lote-ingresso";
 
 type EditorState =
   | { status: "loading" }
@@ -135,6 +135,14 @@ export function useEventoEditor(eventoId?: string) {
     [evento, atualizarEvento],
   );
 
+  const sincronizarLotes = useCallback(
+    (lotes: LoteIngresso[]) => {
+      if (!evento) return;
+      atualizarEvento({ ...evento, lotes });
+    },
+    [evento, atualizarEvento],
+  );
+
   const deOutraOrganizacao =
     evento !== null && organizacaoAtiva !== null && evento.organizerId !== organizacaoAtiva.orgId;
 
@@ -155,5 +163,6 @@ export function useEventoEditor(eventoId?: string) {
     criarLote,
     editarLote,
     excluirLote,
+    sincronizarLotes,
   };
 }

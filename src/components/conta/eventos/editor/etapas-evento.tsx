@@ -10,7 +10,7 @@ interface EtapasEventoProps {
 export function EtapasEvento({ atual, onChange, bloquearSeguintes }: EtapasEventoProps) {
   return (
     <nav aria-label="Etapas do evento">
-      <ol className="grid grid-cols-3 gap-2">
+      <ol className="grid grid-cols-4 gap-2">
         {etapasEvento.map((etapa, index) => {
           const ativa = etapa.id === atual;
           const bloqueada = bloquearSeguintes && etapa.id !== "dados";

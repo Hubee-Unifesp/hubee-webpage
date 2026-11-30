@@ -63,6 +63,7 @@ export interface EventoOrganizador {
   capacidade: number;
   ingressosVendidos: number;
   percentualVendido: number;
+  photoUrl?: string | null;
 }
 
 /**

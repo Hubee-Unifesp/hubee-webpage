@@ -1,7 +1,9 @@
 import { subtotal as calcularSubtotal } from "@/lib/carrinho";
 import { ticketTypeLabel } from "@/lib/api/orders";
 import type { ApiPaymentMethod } from "@/lib/api/orders.types";
-import type { PaymentMethod } from "@/lib/validations/checkout.schema";
+import type { UpdateMePayload } from "@/lib/api/users";
+import { onlyDigits, type CheckoutFormInputs, type PaymentMethod } from "@/lib/validations/checkout.schema";
+import type { Usuario } from "@/types/usuario";
 import type { CartItem } from "@/types/carrinho";
 
 /**
@@ -135,4 +137,28 @@ export function numeroDoPedido(pedidoId: string): string {
  */
 export function toApiPaymentMethod(method: PaymentMethod): ApiPaymentMethod {
   return method === "pix" ? "pix" : "cartao_credito";
+}
+
+type PerfilDoComprador = Pick<Usuario, "phone">;
+
+type DadosDoPerfil = Pick<
+  CheckoutFormInputs,
+  "useAccountData" | "requireProfileCpf" | "profileCpf" | "requireBirthDate" | "birthDate" | "phone"
+>;
+
+/**
+ * O que a compra grava na conta: CPF e nascimento só quando o perfil pediu, e o telefone só
+ * quando o comprador é a própria pessoa. Comprando para outra pessoa, os dados dela não vão para a conta.
+ */
+export function dadosDoPerfilParaSalvar(usuario: PerfilDoComprador, dados: DadosDoPerfil): UpdateMePayload | null {
+  const payload: UpdateMePayload = {};
+  const cpf = onlyDigits(dados.profileCpf);
+  const telefone = onlyDigits(dados.phone);
+  const nascimento = dados.birthDate.trim();
+
+  if (dados.requireProfileCpf && cpf) payload.cpf = cpf;
+  if (dados.requireBirthDate && nascimento) payload.birthDate = nascimento;
+  if (dados.useAccountData && telefone && telefone !== onlyDigits(usuario.phone ?? "")) payload.phone = telefone;
+
+  return Object.keys(payload).length > 0 ? payload : null;
 }

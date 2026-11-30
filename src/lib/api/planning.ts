@@ -1,4 +1,5 @@
 import { apiClient } from "./apiClient";
+import { toLoteIngresso, type ApiLote } from "./ticket-types";
 import type {
   DespesaPlanejamento,
   DespesaPlanejamentoPayload,
@@ -10,6 +11,8 @@ import type {
   ModalidadeLotePlanejamento,
   StatusPagamentoDespesa,
 } from "@/types/planejamento";
+import type { LoteIngresso } from "@/types/lote-ingresso";
+import type { StatusEvento } from "@/types/organizacao";
 
 export interface ApiDespesa {
   id: string;
@@ -33,7 +36,10 @@ interface ApiEventoPlanejamento {
   name: string;
   startDate: string;
   endDate: string;
+  salesStartDate?: string | null;
+  status?: StatusEvento;
   venue?: { name: string } | null;
+  ticketTypes?: ApiLote[];
 }
 
 interface ApiLoteResumo {
@@ -47,12 +53,32 @@ interface ApiLoteResumo {
 
 interface ApiResumoPlanejamento {
   expectedAudience: number | null;
+  expenses?: { total: number | string; itemCount: number };
   tickets: { lots: ApiLoteResumo[] };
 }
 
 export interface PlanejamentoEventoApi {
   evento: EventoPlanejamento;
   lotes: LotePlanejamento[];
+  lotesVenda: LoteIngresso[];
+}
+
+export interface ResumoPlanejamento {
+  publicoEsperado: number | null;
+  despesaTotal: number;
+  itensDespesa: number;
+  lotes: LotePlanejamento[];
+}
+
+function toLotePlanejamento(lote: ApiLoteResumo): LotePlanejamento {
+  return {
+    id: lote.id,
+    batch: lote.batch,
+    price: Number(lote.price),
+    quantity: lote.quantity,
+    modality: lote.modality,
+    sequential: lote.sequential,
+  };
 }
 
 export function toDespesaPlanejamento(despesa: ApiDespesa): DespesaPlanejamento {
@@ -121,17 +147,23 @@ export async function getPlanejamentoEvento(eventoId: string): Promise<Planejame
       name: evento.name,
       startDate: evento.startDate,
       endDate: evento.endDate,
+      salesStartDate: evento.salesStartDate ?? null,
       venueName: evento.venue?.name ?? "Local a definir",
       expectedAudience: resumo.expectedAudience ?? null,
+      status: evento.status ?? "draft",
     },
-    lotes: (resumo.tickets?.lots ?? []).map((lote) => ({
-      id: lote.id,
-      batch: lote.batch,
-      price: Number(lote.price),
-      quantity: lote.quantity,
-      modality: lote.modality,
-      sequential: lote.sequential,
-    })),
+    lotes: (resumo.tickets?.lots ?? []).map(toLotePlanejamento),
+    lotesVenda: (evento.ticketTypes ?? []).map(toLoteIngresso),
+  };
+}
+
+export async function getResumoPlanejamento(eventoId: string): Promise<ResumoPlanejamento> {
+  const { data } = await apiClient.get<ApiResumoPlanejamento>(`/events/${eventoId}/planning/summary`);
+  return {
+    publicoEsperado: data.expectedAudience ?? null,
+    despesaTotal: Number(data.expenses?.total ?? 0),
+    itensDespesa: data.expenses?.itemCount ?? 0,
+    lotes: (data.tickets?.lots ?? []).map(toLotePlanejamento),
   };
 }
 
