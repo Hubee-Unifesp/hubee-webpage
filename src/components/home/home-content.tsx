@@ -12,13 +12,14 @@ export function HomeContent({ role, homeHref = "/" }: { role?: HeaderRole; homeH
   const currentRole: HeaderRole =
     role ?? (user ? (isOrganizer ? "organizer" : "user") : "guest");
 
-
   const organizerHref =
     currentRole === "guest"
       ? "/cadastro?intent=ORGANIZE"
       : currentRole === "organizer"
         ? "/meus-eventos"
         : "/conta/perfil";
+
+  const planejarHref = currentRole === "organizer" ? "/meus-eventos/novo?fluxo=planejamento" : organizerHref;
 
   return (
     <div id="inicio" className="min-h-screen bg-hubee-50 text-hubee-800 dark:bg-hubee-900 dark:text-hubee-50">
@@ -28,16 +29,14 @@ export function HomeContent({ role, homeHref = "/" }: { role?: HeaderRole; homeH
           primary={{ label: "Explorar eventos", href: "/eventos" }}
           secondary={
             currentRole === "guest"
-              ? { label: "Vender na Hubee", href: organizerHref }
+              ? { label: "Organizar na Hubee", href: organizerHref }
               : currentRole === "organizer"
                 ? { label: "Meus eventos", href: organizerHref }
                 : undefined
           }
         />
         <EventListingSection />
-        <AboutSection
-          organizerHref={organizerHref}
-        />
+        <AboutSection planejarHref={planejarHref} />
       </main>
       <Footer role={currentRole} homeHref={homeHref} />
     </div>

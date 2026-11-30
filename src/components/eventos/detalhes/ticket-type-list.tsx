@@ -5,6 +5,7 @@ import { MAX_QUANTIDADE_POR_LOTE } from "@/lib/carrinho";
 import type { EventDetails, EventTicketType } from "@/lib/api/events";
 import { cn } from "@/lib/utils";
 import { BuyTicketButton } from "./buy-ticket-button";
+import { buyLabel, modalityNote } from "./ticket-copy";
 import { sectionCardClassName } from "./section-card";
 
 /** Dados do evento que acompanham o lote até o carrinho. */
@@ -60,6 +61,8 @@ function TicketTypeCard({
 }) {
   const { soldOut } = ticket;
   const headingId = `lote-${ticket.id}`;
+  const note = modalityNote(ticket.modality, ticket.description);
+  const label = buyLabel(ticket.price);
 
   return (
     <article
@@ -88,18 +91,26 @@ function TicketTypeCard({
         )}
       </p>
 
+      {note && (
+        <p className="mt-2 text-xs leading-relaxed whitespace-pre-line text-hubee-750 dark:text-hubee-100">
+          {note.title && <span className="font-semibold text-hubee-800 dark:text-hubee-50">{note.title}: </span>}
+          {note.text}
+        </p>
+      )}
+
       {soldOut ? (
         <Button
           type="button"
           disabled
           className="mt-5 h-10 w-full bg-cinzaclaro text-sm font-semibold text-hubee-neutral-300 focus-visible:ring-hubee-400 disabled:opacity-100 dark:bg-hubee-50/10 dark:text-hubee-neutral-200"
         >
-          Comprar
+          {label}
           <span className="sr-only"> {ticket.batch} (esgotado)</span>
         </Button>
       ) : (
         <BuyTicketButton
           batch={ticket.batch}
+          label={label}
           lote={{
             ticketTypeId: ticket.id,
             eventId: event.id,

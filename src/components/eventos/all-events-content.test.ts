@@ -66,6 +66,7 @@ describe("all-events-content helpers (GOL-312)", () => {
       free: [makeSummary("free-1")],
       upcoming: [makeSummary("up-1"), makeSummary("up-2")],
       categories: [],
+      cities: [],
     };
 
     expect(getBaseEventsForList(homeData, null).map((e) => e.id)).toEqual(["up-1", "up-2"]);

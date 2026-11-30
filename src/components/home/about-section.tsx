@@ -5,6 +5,7 @@ import { Honeycomb, type HoneycombCell } from "@/components/ui/honeycomb";
 import { displayFont } from "@/lib/fonts";
 import { cn } from "@/lib/utils";
 import { AboutSteps } from "./about-steps";
+import { OrganizerSection } from "./organizer-section";
 
 const bandCells: readonly HoneycombCell[] = [
   [0, 1], [0, 3],
@@ -14,7 +15,7 @@ const bandCells: readonly HoneycombCell[] = [
   [4, 1], [4, 3],
 ];
 
-export function AboutSection({ organizerHref }: { organizerHref: string }) {
+export function AboutSection({ planejarHref }: { planejarHref: string }) {
   return (
     <section
       id="institucional"
@@ -37,6 +38,8 @@ export function AboutSection({ organizerHref }: { organizerHref: string }) {
       </div>
 
       <AboutSteps />
+
+      <OrganizerSection />
 
       <div className="relative isolate overflow-hidden rounded-[32px] bg-hubee-400 px-6 py-12 text-hubee-900 sm:px-10 dark:bg-hubee-850 dark:text-hubee-50 md:px-14 md:py-16">
         <Honeycomb
@@ -64,16 +67,16 @@ export function AboutSection({ organizerHref }: { organizerHref: string }) {
           />
         </span>
         <h2 className={cn(displayFont.className, "max-w-2xl text-[clamp(2.25rem,4.6vw,4rem)] leading-[0.92] uppercase")}>
-          Tem um evento? Venda por aqui sem taxas
+          Tem um evento? Planeje e venda sem taxas
         </h2>
         <p className="mt-4 max-w-lg text-lg leading-relaxed dark:text-hubee-100/85">
-          Crie o evento, venda os ingressos e valide a entrada.
+          Orçamento, ponto de equilíbrio, venda de ingressos e validação na entrada, tudo no mesmo lugar.
         </p>
         <Link
-          href={organizerHref}
+          href={planejarHref}
           className="group mt-8 inline-flex h-12 items-center gap-2 rounded-full bg-hubee-900 px-7 text-base font-semibold text-hubee-50 transition-colors hover:bg-hubee-800 dark:bg-hubee-400 dark:text-hubee-900 dark:hover:bg-hubee-300 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-hubee-900/30"
         >
-          Criar meu evento
+          Planejar meu evento
           <ArrowRight aria-hidden="true" className="size-4 transition-transform group-hover:translate-x-1 motion-reduce:transition-none" />
         </Link>
       </div>

@@ -9,6 +9,7 @@ export interface LoteIngresso {
   id: string;
   batch: string;
   modality: ModalidadeLote;
+  description: string | null;
   price: number;
   quantity: number;
   /** Ingressos ainda disponíveis. `quantity - available` é o total já vendido. */
@@ -23,4 +24,5 @@ export interface LoteIngresso {
 export type LotePayload = Pick<
   LoteIngresso,
   "batch" | "modality" | "price" | "quantity" | "salesStartDate" | "salesEndDate"
->;
+> &
+  Partial<Pick<LoteIngresso, "description">>;

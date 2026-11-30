@@ -4,7 +4,11 @@ import { useDeferredValue, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { RotateCcw, Sparkles, X } from "lucide-react";
 import { EventPageShell } from "@/components/eventos/detalhes/event-page-shell";
-import { categoryConfig } from "@/components/home/events/categories.config";
+import {
+  availableCategories,
+  categoryConfig,
+  withSelected,
+} from "@/components/home/events/categories.config";
 import { EventCard } from "@/components/home/events/event-card";
 import type { EventFiltersState } from "@/components/home/events/event-filters-modal";
 import {
@@ -24,7 +28,6 @@ import {
   type EventSummary,
   type HomeEvents,
 } from "@/lib/api/events";
-import { EVENT_CATEGORIES } from "@/lib/api/events.types";
 import { displayFont as display } from "@/lib/fonts";
 import { cn } from "@/lib/utils";
 
@@ -170,6 +173,8 @@ export function AllEventsContent() {
     }));
   };
 
+  const categoryOptions = availableCategories(data);
+  const quickCategories = withSelected(categoryOptions, filters.categories);
   const headerInfo = getHeaderInfoForList(activeListSlug);
   const hasFiltersOrQuery = filtering || activeListSlug !== null;
 
@@ -280,6 +285,8 @@ export function AllEventsContent() {
                 isFiltersOpen={isFiltersOpen}
                 onFiltersOpenChange={setIsFiltersOpen}
                 onClearAll={clearAllFilters}
+                cities={data?.cities ?? []}
+                categories={categoryOptions}
               />
             </div>
 
@@ -289,7 +296,7 @@ export function AllEventsContent() {
               aria-label="Filtrar rapidamente por categoria"
               className="mt-5 flex flex-wrap items-center justify-center gap-2"
             >
-              {EVENT_CATEGORIES.map((category) => {
+              {quickCategories.map((category) => {
                 const { icon: Icon, label } = categoryConfig[category];
                 const isSelected = filters.categories.includes(category);
                 return (

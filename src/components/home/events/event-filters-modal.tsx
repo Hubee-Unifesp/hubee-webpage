@@ -9,7 +9,7 @@ import { Dialog, DialogOverlay, DialogPortal, DialogTitle } from "@/components/u
 import type { EventCategory } from "@/lib/api/events";
 import { displayFont } from "@/lib/fonts";
 import { cn } from "@/lib/utils";
-import { categoryConfig } from "./categories.config";
+import { categoryConfig, withSelected } from "./categories.config";
 import { HexPattern } from "./event-media";
 
 export interface EventDateRange {
@@ -22,29 +22,6 @@ export interface EventFiltersState {
   city: string | null;
   dateRange: EventDateRange;
 }
-
-interface CityOption {
-  name: string;
-  state: string;
-}
-
-export const AVAILABLE_CITIES: readonly CityOption[] = [
-  { name: "São Paulo", state: "SP" },
-  { name: "São José dos Campos", state: "SP" },
-  { name: "São Francisco Xavier", state: "SP" },
-  { name: "Santos", state: "SP" },
-  { name: "Campinas", state: "SP" },
-  { name: "Guarulhos", state: "SP" },
-];
-
-const CATEGORY_LIST: readonly EventCategory[] = [
-  "festas",
-  "shows",
-  "palestras",
-  "esportes",
-  "academicos",
-  "outros",
-];
 
 type DatePresetId = "hoje" | "fim-de-semana" | "7-dias" | "mes";
 
@@ -99,9 +76,18 @@ interface EventFiltersModalProps {
   onOpenChange: (open: boolean) => void;
   filters: EventFiltersState;
   onFiltersChange: (filters: EventFiltersState) => void;
+  cities: readonly string[];
+  categories: readonly EventCategory[];
 }
 
-export function EventFiltersModal({ open, onOpenChange, filters, onFiltersChange }: EventFiltersModalProps) {
+export function EventFiltersModal({
+  open,
+  onOpenChange,
+  filters,
+  onFiltersChange,
+  cities,
+  categories,
+}: EventFiltersModalProps) {
   const [cityQuery, setCityQuery] = useState("");
   const [showCalendar, setShowCalendar] = useState(false);
 
@@ -156,9 +142,9 @@ export function EventFiltersModal({ open, onOpenChange, filters, onFiltersChange
   };
 
   const normalizedCitySearch = normalizeText(cityQuery);
-  const matchingCities = AVAILABLE_CITIES.filter((city) =>
-    normalizeText(city.name).includes(normalizedCitySearch),
-  );
+  const cityOptions = filters.city && !cities.includes(filters.city) ? [...cities, filters.city] : cities;
+  const matchingCities = cityOptions.filter((city) => normalizeText(city).includes(normalizedCitySearch));
+  const categoryOptions = withSelected(categories, filters.categories);
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -192,7 +178,7 @@ export function EventFiltersModal({ open, onOpenChange, filters, onFiltersChange
                 Categoria
               </h3>
               <div role="group" aria-labelledby="filtro-categoria" className="mt-3 grid grid-cols-3 gap-2">
-                {CATEGORY_LIST.map((category) => {
+                {categoryOptions.map((category) => {
                   const { icon: Icon, label, mediaClassName, patternClassName } = categoryConfig[category];
                   const selected = filters.categories.includes(category);
                   return (
@@ -278,9 +264,9 @@ export function EventFiltersModal({ open, onOpenChange, filters, onFiltersChange
               </div>
               <div role="group" aria-labelledby="filtro-cidade" className="mt-3 flex flex-wrap gap-2">
                 {matchingCities.map((city) => (
-                  <Pill key={city.name} selected={filters.city === city.name} onClick={() => toggleCity(city.name)}>
+                  <Pill key={city} selected={filters.city === city} onClick={() => toggleCity(city)}>
                     <MapPin aria-hidden="true" className="size-4" />
-                    {city.name}
+                    {city}
                   </Pill>
                 ))}
                 {matchingCities.length === 0 && (

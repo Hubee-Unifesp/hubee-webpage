@@ -8,7 +8,7 @@ vi.mock("./apiClient", () => ({ apiClient: { post: postMock } }));
 import {
   getAnalisePlanejamento,
   getPlanningAiErrorMessage,
-  getSugestoesDespesas,
+  enviarRodadaEntrevista,
   MENSAGEM_IA_INDISPONIVEL,
   PLANNING_AI_TIMEOUT_MS,
 } from "./planning-ai";
@@ -29,56 +29,51 @@ describe("planning ai api", () => {
     vi.clearAllMocks();
   });
 
-  it("pede sugestões com as observações e converte os valores", async () => {
+  it("envia a rodada da entrevista e converte os valores, mantendo null como a cotar", async () => {
     postMock.mockResolvedValue({
       data: {
-        suggestions: [
-          {
-            description: "Seguranças",
-            group: "fixed",
-            category: "Staff",
-            quantity: "4",
-            unitPrice: "220.00",
-            notes: null,
-            reason: "Controle de acesso.",
-          },
-        ],
+        draft: {
+          items: [
+            { description: "Seguranças", group: "fixed", category: "Staff", quantity: "4", unitPrice: "200.00", notes: null, topic: "staff" },
+            { description: "Limpeza", group: "fixed", category: "Staff", quantity: 1, unitPrice: null, notes: null, topic: "staff" },
+          ],
+          answered: ["venue"],
+        },
+        reply: "Anotado.",
+        question: { topic: "structure", text: "Que estrutura?" },
+        done: false,
       },
     });
 
-    const sugestoes = await getSugestoesDespesas("e1", "  open bar  ");
+    const rodada = await enviarRodadaEntrevista("e1", { topic: "venue", answer: "espaço cedido" });
 
     expect(postMock).toHaveBeenCalledWith(
-      "/events/e1/planning/ai/expense-suggestions",
-      { notes: "open bar" },
+      "/events/e1/planning/ai/interview",
+      { topic: "venue", answer: "espaço cedido" },
       { timeout: PLANNING_AI_TIMEOUT_MS },
     );
-    expect(sugestoes[0]).toMatchObject({ quantity: 4, unitPrice: 220, notes: null });
-  });
-
-  it("não envia notes quando o campo está vazio", async () => {
-    postMock.mockResolvedValue({ data: { suggestions: [] } });
-
-    await getSugestoesDespesas("e1", "   ");
-
-    expect(postMock).toHaveBeenCalledWith("/events/e1/planning/ai/expense-suggestions", {}, expect.anything());
+    expect(rodada.draft.items.map((item) => [item.quantity, item.unitPrice])).toEqual([
+      [4, 200],
+      [1, null],
+    ]);
+    expect(rodada.question?.topic).toBe("structure");
   });
 
   it("traduz 503, 429 e tempo esgotado para mensagens em pt-BR", () => {
-    expect(getPlanningAiErrorMessage(erroHttp(503), "sugestoes")).toBe(MENSAGEM_IA_INDISPONIVEL);
-    expect(getPlanningAiErrorMessage(erroHttp(429), "sugestoes")).toBe(
-      "Você fez muitas sugestões seguidas. Aguarde um pouco.",
+    expect(getPlanningAiErrorMessage(erroHttp(503), "entrevista")).toBe(MENSAGEM_IA_INDISPONIVEL);
+    expect(getPlanningAiErrorMessage(erroHttp(429), "entrevista")).toBe(
+      "Você enviou muitas respostas seguidas. Aguarde um pouco e tente de novo.",
     );
     expect(getPlanningAiErrorMessage(erroHttp(429), "analise")).toBe(
       "Você fez muitas análises seguidas. Aguarde um pouco.",
     );
-    expect(getPlanningAiErrorMessage(erroHttp(400, "As observações devem ter no máximo 1000 caracteres."), "sugestoes")).toBe(
+    expect(getPlanningAiErrorMessage(erroHttp(400, "As observações devem ter no máximo 1000 caracteres."), "entrevista")).toBe(
       "As observações devem ter no máximo 1000 caracteres.",
     );
-    expect(getPlanningAiErrorMessage(new AxiosError("timeout", "ECONNABORTED"), "sugestoes")).toBe(
+    expect(getPlanningAiErrorMessage(new AxiosError("timeout", "ECONNABORTED"), "entrevista")).toBe(
       "A IA demorou demais para responder. Tente de novo.",
     );
-    expect(getPlanningAiErrorMessage(new Error("x"), "sugestoes")).toBe(MENSAGEM_IA_INDISPONIVEL);
+    expect(getPlanningAiErrorMessage(new Error("x"), "entrevista")).toBe(MENSAGEM_IA_INDISPONIVEL);
   });
 
   it("pede a análise do planejamento e normaliza a ação", async () => {

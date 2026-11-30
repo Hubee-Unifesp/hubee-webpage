@@ -6,6 +6,7 @@ export interface ApiLote {
   id: string;
   batch: string;
   modality: ModalidadeLote;
+  description?: string | null;
   price: number | string;
   quantity: number;
   available: number;
@@ -18,6 +19,7 @@ export function toLoteIngresso(lote: ApiLote): LoteIngresso {
     id: lote.id,
     batch: lote.batch,
     modality: lote.modality,
+    description: lote.description ?? null,
     price: Number(lote.price),
     quantity: lote.quantity,
     available: lote.available,

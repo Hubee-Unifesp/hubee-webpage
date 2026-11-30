@@ -7,7 +7,8 @@ import {
   Trophy,
   type LucideIcon,
 } from "lucide-react";
-import type { EventCategory } from "@/lib/api/events";
+import type { EventCategory, HomeEvents } from "@/lib/api/events";
+import { EVENT_CATEGORIES } from "@/lib/api/events.types";
 
 interface CategoryStyle {
   label: string;
@@ -54,3 +55,15 @@ export const categoryConfig: Record<EventCategory, CategoryStyle> = {
     patternClassName: "text-hubee-600/40",
   },
 };
+
+export function availableCategories(data: Pick<HomeEvents, "categories"> | null | undefined): EventCategory[] {
+  if (!data) return [...EVENT_CATEGORIES];
+  return data.categories.filter(({ count }) => count > 0).map(({ category }) => category);
+}
+
+export function withSelected(
+  categories: readonly EventCategory[],
+  selected: readonly EventCategory[],
+): EventCategory[] {
+  return EVENT_CATEGORIES.filter((category) => categories.includes(category) || selected.includes(category));
+}

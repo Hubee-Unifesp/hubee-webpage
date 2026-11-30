@@ -1,30 +1,65 @@
 import { isAxiosError } from "axios";
 import { apiClient } from "./apiClient";
 import { parseApiError } from "./errors";
-import type { AnalisePlanejamento, SugestaoDespesa } from "@/types/planejamento";
+import type {
+  AnalisePlanejamento,
+  RodadaEntrevistaRequest,
+  RodadaEntrevistaResponse,
+  SugestaoDataIa,
+  SugestaoDespesa,
+  TemaEntrevista,
+} from "@/types/planejamento";
 
 export const PLANNING_AI_TIMEOUT_MS = 60_000;
 
 interface ApiSugestaoDespesa extends Omit<SugestaoDespesa, "quantity" | "unitPrice"> {
   quantity: number | string;
-  unitPrice: number | string;
+  unitPrice: number | string | null;
 }
 
-export async function getSugestoesDespesas(eventoId: string, notes?: string): Promise<SugestaoDespesa[]> {
-  const texto = notes?.trim();
-  const { data } = await apiClient.post<{ suggestions: ApiSugestaoDespesa[] }>(
-    `/events/${eventoId}/planning/ai/expense-suggestions`,
-    texto ? { notes: texto } : {},
+interface ApiRodadaEntrevista extends Omit<RodadaEntrevistaResponse, "draft"> {
+  draft: { items: ApiSugestaoDespesa[]; answered: TemaEntrevista[] };
+}
+
+function paraSugestao(item: ApiSugestaoDespesa): SugestaoDespesa {
+  return {
+    description: item.description,
+    group: item.group,
+    category: item.category,
+    quantity: Number(item.quantity),
+    unitPrice: item.unitPrice === null || item.unitPrice === undefined ? null : Number(item.unitPrice),
+    notes: item.notes ?? null,
+    topic: item.topic,
+  };
+}
+
+export async function enviarRodadaEntrevista(
+  eventoId: string,
+  requisicao: RodadaEntrevistaRequest,
+): Promise<RodadaEntrevistaResponse> {
+  const { data } = await apiClient.post<ApiRodadaEntrevista>(
+    `/events/${eventoId}/planning/ai/interview`,
+    requisicao,
+    { timeout: PLANNING_AI_TIMEOUT_MS },
+  );
+  return {
+    draft: { items: data.draft.items.map(paraSugestao), answered: data.draft.answered },
+    reply: data.reply ?? null,
+    question: data.question ?? null,
+    done: data.done,
+  };
+}
+
+export async function getSugestoesDeDatas(eventoId: string): Promise<SugestaoDataIa[]> {
+  const { data } = await apiClient.post<{ suggestions: (Omit<SugestaoDataIa, "amount"> & { amount: number | string | null })[] }>(
+    `/events/${eventoId}/planning/ai/schedule`,
+    {},
     { timeout: PLANNING_AI_TIMEOUT_MS },
   );
   return data.suggestions.map((sugestao) => ({
-    description: sugestao.description,
-    group: sugestao.group,
-    category: sugestao.category,
-    quantity: Number(sugestao.quantity),
-    unitPrice: Number(sugestao.unitPrice),
-    notes: sugestao.notes ?? null,
-    reason: sugestao.reason,
+    ...sugestao,
+    expenseId: sugestao.expenseId ?? null,
+    amount: sugestao.amount === null || sugestao.amount === undefined ? null : Number(sugestao.amount),
   }));
 }
 
@@ -45,11 +80,12 @@ export async function getAnalisePlanejamento(eventoId: string): Promise<AnaliseP
   };
 }
 
-export type AcaoPlanejamentoIa = "sugestoes" | "analise";
+export type AcaoPlanejamentoIa = "entrevista" | "analise" | "calendario";
 
 const MENSAGEM_LIMITE: Record<AcaoPlanejamentoIa, string> = {
-  sugestoes: "Você fez muitas sugestões seguidas. Aguarde um pouco.",
+  entrevista: "Você enviou muitas respostas seguidas. Aguarde um pouco e tente de novo.",
   analise: "Você fez muitas análises seguidas. Aguarde um pouco.",
+  calendario: "Você pediu muitas sugestões de datas seguidas. Aguarde um pouco.",
 };
 
 export const MENSAGEM_IA_INDISPONIVEL = "A IA está indisponível agora. Tente de novo em instantes.";

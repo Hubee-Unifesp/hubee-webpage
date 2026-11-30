@@ -395,7 +395,8 @@ export function HeroSection({ primary, secondary }: { primary: HeroAction; secon
 
           <p className="mt-8 max-w-[36rem] text-lg leading-relaxed text-hubee-750 md:text-xl dark:text-hubee-100 lg:text-[1.375rem]">
             Festas, shows e campeonatos das agremiações perto de você. Compre seu ingresso em
-            poucos cliques ou crie seu evento e venda no mesmo lugar.
+            poucos cliques, ou planeje seu evento, descubra quantos ingressos pagam a conta e venda
+            no mesmo lugar.
           </p>
 
           <div className="mt-10 flex flex-wrap items-center gap-3">

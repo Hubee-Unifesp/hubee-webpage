@@ -94,6 +94,8 @@ interface EventSearchBarProps {
   isFiltersOpen: boolean;
   onFiltersOpenChange: (open: boolean) => void;
   onClearAll: () => void;
+  cities: readonly string[];
+  categories: readonly EventCategory[];
 }
 
 export function EventSearchBar({
@@ -104,6 +106,8 @@ export function EventSearchBar({
   isFiltersOpen,
   onFiltersOpenChange,
   onClearAll,
+  cities,
+  categories,
 }: EventSearchBarProps) {
   const activeModalFilters = hasActiveModalFilters(filters);
 
@@ -187,6 +191,8 @@ export function EventSearchBar({
         onOpenChange={onFiltersOpenChange}
         filters={filters}
         onFiltersChange={onFiltersChange}
+        cities={cities}
+        categories={categories}
       />
     </>
   );

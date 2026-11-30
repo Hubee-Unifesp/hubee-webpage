@@ -8,18 +8,20 @@ import { AuthField, AuthInput, fieldA11y } from "@/components/auth/auth-field";
 import { DateTimePicker } from "@/components/date-time-picker";
 import { Modal } from "@/components/modal";
 import { Button } from "@/components/ui/button";
+import { Textarea } from "@/components/ui/textarea";
 import { toDateTimeLocal } from "@/lib/validations/event.schema";
 import {
   buildTicketTypeSchema,
   emptyTicketTypeForm,
   TICKET_TYPE_BATCH_MAX_LENGTH,
+  TICKET_TYPE_DESCRIPTION_MAX_LENGTH,
   toLotePayload,
   toPrecoInput,
   type TicketTypeFormInputs,
   type TicketTypeFormValues,
 } from "@/lib/validations/ticket-type.schema";
 import type { LoteSugerido } from "@/lib/lotes-sugeridos";
-import type { LoteIngresso, LotePayload } from "@/types/lote-ingresso";
+import type { LoteIngresso, LotePayload, ModalidadeLote } from "@/types/lote-ingresso";
 import {
   botaoPrimarioClassName,
   botaoSecundarioClassName,
@@ -42,6 +44,22 @@ interface LoteFormModalProps {
   onSubmit: (payload: LotePayload) => Promise<void>;
 }
 
+const DESCRICAO_DICA: Record<ModalidadeLote, string> = {
+  inteira: "Opcional. Aparece para o público abaixo do preço.",
+  meia: "Explique quem tem direito e qual documento levar.",
+  estudante: "Explique qual comprovante de estudante será pedido.",
+  vip: "Liste os benefícios: é o que o público usa para decidir.",
+  cortesia: "Opcional. Explique quem pode retirar a cortesia.",
+};
+
+const DESCRICAO_EXEMPLO: Record<ModalidadeLote, string> = {
+  inteira: "Ex.: Acesso à pista e a todas as atrações.",
+  meia: "Ex.: Para estudantes, pessoas idosas e PcD. Leve o documento que comprova o direito.",
+  estudante: "Ex.: Leve a carteira de estudante válida ou o comprovante de matrícula.",
+  vip: "Ex.: Área em frente ao palco, entrada sem fila e open bar de água e refrigerante.",
+  cortesia: "Ex.: Para convidados da organização.",
+};
+
 function toFormValues(lote: LoteIngresso | null, sugestao: LoteSugerido | null): TicketTypeFormInputs {
   if (!lote && sugestao) {
     return {
@@ -56,6 +74,7 @@ function toFormValues(lote: LoteIngresso | null, sugestao: LoteSugerido | null):
   return {
     batch: lote.batch,
     modality: lote.modality,
+    description: lote.description ?? "",
     price: toPrecoInput(lote.price),
     quantity: String(lote.quantity),
     salesStartDate: toDateTimeLocal(lote.salesStartDate),
@@ -91,7 +110,10 @@ export function LoteFormModal({ open, onOpenChange, lote, sugestao = null, onSub
     reset(toFormValues(lote, sugestao));
   }, [open, lote, sugestao, reset]);
 
-  const [batch, salesStartDate] = useWatch({ control, name: ["batch", "salesStartDate"] });
+  const [batch, salesStartDate, modality, description] = useWatch({
+    control,
+    name: ["batch", "salesStartDate", "modality", "description"],
+  });
 
   async function enviar(values: TicketTypeFormValues) {
     try {
@@ -103,6 +125,7 @@ export function LoteFormModal({ open, onOpenChange, lote, sugestao = null, onSub
 
   const batchError = errors.batch?.message;
   const modalityError = errors.modality?.message;
+  const descriptionError = errors.description?.message;
   const priceError = errors.price?.message;
   const quantityError = errors.quantity?.message;
   const startError = errors.salesStartDate?.message;
@@ -246,6 +269,29 @@ export function LoteFormModal({ open, onOpenChange, lote, sugestao = null, onSub
               {...register("quantity")}
             />
           </AuthField>
+
+          <div className="sm:col-span-2">
+            <AuthField
+              id="lote-descricao"
+              label="O que o lote inclui"
+              labelClassName={labelClassName}
+              error={descriptionError}
+              description={
+                <span aria-live="polite" className={hintClassName}>
+                  {DESCRICAO_DICA[modality]} {description.length} / {TICKET_TYPE_DESCRIPTION_MAX_LENGTH}
+                </span>
+              }
+            >
+              <Textarea
+                {...fieldA11y("lote-descricao", descriptionError)}
+                rows={3}
+                maxLength={TICKET_TYPE_DESCRIPTION_MAX_LENGTH}
+                placeholder={DESCRICAO_EXEMPLO[modality]}
+                className="min-h-20 rounded-lg border-hubee-neutral-50 bg-white text-hubee-800 placeholder:text-hubee-neutral-200 focus-visible:border-hubee-500 focus-visible:ring-hubee-500/30 dark:border-hubee-50/15 dark:bg-hubee-900 dark:text-hubee-50"
+                {...register("description")}
+              />
+            </AuthField>
+          </div>
 
           <div className="grid gap-4 sm:col-span-2 sm:grid-cols-2">
             <AuthField

@@ -588,6 +588,7 @@ export function MinhaOrganizacaoContent() {
         eventos={eventos}
         status={eventosStatus}
         papel={organizacaoAtiva.papel}
+        organizacaoNome={nomeAtual}
         onRetry={retryEventos}
         onEventoAlterado={recarregarEventos}
       />

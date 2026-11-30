@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -11,11 +12,12 @@ export const eventCardClassName =
 
 interface EventCardProps {
   event: EventSummary;
+  capa?: ReactNode;
   showSalesProgress?: boolean;
   headingLevel?: "h3" | "h4";
 }
 
-export function EventCard({ event, showSalesProgress = false, headingLevel: Heading = "h4" }: EventCardProps) {
+export function EventCard({ event, capa, showSalesProgress = false, headingLevel: Heading = "h4" }: EventCardProps) {
   const soldOut = isSoldOut(event);
   const href = eventHref(event.id);
 
@@ -25,6 +27,8 @@ export function EventCard({ event, showSalesProgress = false, headingLevel: Head
         category={event.category}
         startDate={event.startDate}
         soldOut={soldOut}
+        photoUrl={event.photoUrl}
+        capa={capa}
         className="h-24 md:h-32"
       />
 

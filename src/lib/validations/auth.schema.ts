@@ -31,7 +31,7 @@ export const registerSchema = z
   })
   .refine((data) => data.confirmPassword === data.password, {
     path: ["confirmPassword"],
-    message: "As senhas não conferem.",
+    message: "As senhas não batem.",
   })
   .refine(
     (data) => {
@@ -40,7 +40,7 @@ export const registerSchema = z
     },
     {
       path: ["fullName"],
-      message: "Deves inserir o teu nome e apelido.",
+      message: "Insira nome e sobrenome.",
     }
   );
 

@@ -12,6 +12,7 @@ import {
   segmentosDeLotes,
   totaisPorCategoria,
   totalizarDespesas,
+  resumoDespesas,
 } from "./planejamento.data";
 import { criarDespesasMock, LOTES_MOCK } from "./planejamento.fixtures";
 
@@ -146,5 +147,18 @@ describe("régua do break-even e filtros", () => {
       "Corote",
     ]);
     expect(contarPendencias(despesas)).toEqual({ aPagar: 19, semCotacao: 14 });
+  });
+});
+
+describe("resumoDespesas", () => {
+  it("soma o orçado, separa pago e a pagar e conta o que falta cotar ou não tem valor", () => {
+    const resumo = resumoDespesas([
+      despesa({ id: "a", amount: 1000, paymentStatus: "pago", quoted: true }),
+      despesa({ id: "b", amount: 500.5, paymentStatus: "pendente", quoted: false }),
+      despesa({ id: "c", amount: 0, quantity: 1, unitPrice: 0, paymentStatus: "pendente", quoted: false }),
+      despesa({ id: "d", amount: 9999, paymentStatus: "cancelado", quoted: false }),
+    ]);
+
+    expect(resumo).toEqual({ total: 1500.5, pago: 1000, aPagar: 500.5, semCotacao: 2, semValor: 1 });
   });
 });
