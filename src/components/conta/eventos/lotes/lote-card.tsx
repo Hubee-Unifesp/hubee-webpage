@@ -60,6 +60,10 @@ export function LoteCard({ lote, podeGerenciar, onEditar, onExcluir }: LoteCardP
 
       <p className="text-2xl font-bold">{formatPrice(lote.price)}</p>
 
+      {lote.description && (
+        <p className="text-xs leading-relaxed whitespace-pre-line text-hubee-750 dark:text-hubee-100">{lote.description}</p>
+      )}
+
       <div className="flex flex-col gap-1.5">
         <p className="text-sm">
           <span className="font-semibold">{numeroFormatter.format(lote.available)}</span> disponíveis de{" "}

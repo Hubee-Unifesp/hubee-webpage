@@ -18,9 +18,17 @@ interface LoginFormProps {
   isLoading: boolean;
   error?: string | null;
   successMessage?: string | null;
+  registerHref?: string;
 }
 
-export function LoginForm({ onSubmit, onEdit, isLoading, error, successMessage }: LoginFormProps) {
+export function LoginForm({
+  onSubmit,
+  onEdit,
+  isLoading,
+  error,
+  successMessage,
+  registerHref = "/cadastro",
+}: LoginFormProps) {
   const {
     control,
     register,
@@ -98,7 +106,7 @@ export function LoginForm({ onSubmit, onEdit, isLoading, error, successMessage }
 
       <p className="mt-6 text-sm text-hubee-750 dark:text-hubee-neutral-50">
         Ainda não tem uma conta Hubee?
-        <Link href="/cadastro" className={`mt-2 block ${authLinkClassName}`}>
+        <Link href={registerHref} className={`mt-2 block ${authLinkClassName}`}>
           Criar conta
         </Link>
       </p>

@@ -7,7 +7,7 @@ import type { EventSummary, HomeEvents } from "@/lib/api/events";
 import { displayFont } from "@/lib/fonts";
 import { cn } from "@/lib/utils";
 import type { EventCategory } from "@/lib/api/events";
-import { categoryConfig } from "./categories.config";
+import { availableCategories, categoryConfig } from "./categories.config";
 import { HexPattern } from "./event-media";
 import { EventCarousel } from "./event-carousel";
 import type { EventFiltersState } from "./event-filters-modal";
@@ -77,6 +77,8 @@ export function EventListingSection() {
           isFiltersOpen={isFiltersOpen}
           onFiltersOpenChange={setIsFiltersOpen}
           onClearAll={clearFilters}
+          cities={data?.cities ?? []}
+          categories={availableCategories(data)}
         />
         </div>
       </div>

@@ -15,6 +15,8 @@ import {
   updatePublicoEsperado,
 } from "@/lib/api/planning";
 import { getSuppliers } from "@/lib/api/suppliers";
+import { createLote, deleteLote, updateLote } from "@/lib/api/ticket-types";
+import type { LoteIngresso, LotePayload } from "@/types/lote-ingresso";
 import type {
   DespesaPlanejamento,
   DespesaPlanejamentoPayload,
@@ -28,6 +30,7 @@ export type StatusPlanejamento = "carregando" | "pronto" | "erro" | "sem-acesso"
 interface DadosPlanejamento {
   evento: EventoPlanejamento;
   lotes: LotePlanejamento[];
+  lotesVenda: LoteIngresso[];
   despesas: DespesaPlanejamento[];
   fornecedores: FornecedorPlanejamento[];
 }
@@ -51,6 +54,8 @@ async function carregarFornecedores(): Promise<FornecedorPlanejamento[]> {
   }
 }
 
+export type MudancaNaLinha = Partial<Pick<DespesaPlanejamentoPayload, "quoted" | "paymentStatus" | "quantity" | "unitPrice">>;
+
 export function usePlanejamentoEvento(eventoId: string) {
   const [estado, setEstado] = useState<EstadoPlanejamento>(carregando);
   const [tentativa, setTentativa] = useState(0);
@@ -62,9 +67,9 @@ export function usePlanejamentoEvento(eventoId: string) {
     setEstado(carregando);
 
     Promise.all([getPlanejamentoEvento(eventoId), getDespesas(eventoId), carregarFornecedores()])
-      .then(([{ evento, lotes }, despesas, fornecedores]) => {
+      .then(([{ evento, lotes, lotesVenda }, despesas, fornecedores]) => {
         if (!ativo) return;
-        setEstado({ status: "pronto", dados: { evento, lotes, despesas, fornecedores } });
+        setEstado({ status: "pronto", dados: { evento, lotes, lotesVenda, despesas, fornecedores } });
         setPublicoSimulado(evento.expectedAudience ?? 0);
       })
       .catch((error: unknown) => {
@@ -125,8 +130,10 @@ export function usePlanejamentoEvento(eventoId: string) {
   );
 
   const alterarNaLinha = useCallback(
-    async (despesa: DespesaPlanejamento, mudanca: Pick<DespesaPlanejamentoPayload, "quoted"> | Pick<DespesaPlanejamentoPayload, "paymentStatus">) => {
-      substituir({ ...despesa, ...mudanca });
+    async (despesa: DespesaPlanejamento, mudanca: MudancaNaLinha) => {
+      const quantidade = mudanca.quantity ?? despesa.quantity;
+      const valorUnitario = mudanca.unitPrice ?? despesa.unitPrice;
+      substituir({ ...despesa, ...mudanca, amount: Math.round(quantidade * valorUnitario * 100) / 100 });
       try {
         substituir(await updateDespesa(eventoId, despesa.id, mudanca));
       } catch (error) {
@@ -148,6 +155,36 @@ export function usePlanejamentoEvento(eventoId: string) {
       setPublicoSimulado(expectedAudience);
     },
     [eventoId],
+  );
+
+  // A ordem de venda (`sequential`) vem do resumo, então ele é buscado de novo depois de mexer nos lotes.
+  const recarregarLotes = useCallback(async () => {
+    const { lotes, lotesVenda } = await getPlanejamentoEvento(eventoId);
+    setEstado((atual) => (atual.status === "pronto" ? { ...atual, dados: { ...atual.dados, lotes, lotesVenda } } : atual));
+  }, [eventoId]);
+
+  const criarLote = useCallback(
+    async (payload: LotePayload) => {
+      await createLote(eventoId, payload);
+      await recarregarLotes();
+    },
+    [eventoId, recarregarLotes],
+  );
+
+  const editarLote = useCallback(
+    async (loteId: string, payload: LotePayload) => {
+      await updateLote(eventoId, loteId, payload);
+      await recarregarLotes();
+    },
+    [eventoId, recarregarLotes],
+  );
+
+  const excluirLote = useCallback(
+    async (loteId: string) => {
+      await deleteLote(eventoId, loteId);
+      await recarregarLotes();
+    },
+    [eventoId, recarregarLotes],
   );
 
   const despesas = estado.dados?.despesas;
@@ -174,5 +211,8 @@ export function usePlanejamentoEvento(eventoId: string) {
     editarDespesa,
     excluirDespesa,
     alterarNaLinha,
+    criarLote,
+    editarLote,
+    excluirLote,
   };
 }

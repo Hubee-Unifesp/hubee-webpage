@@ -6,6 +6,7 @@ const lote: LoteIngresso = {
   id: "1",
   batch: "1º Lote",
   modality: "inteira",
+  description: null,
   price: 80,
   quantity: 100,
   available: 60,

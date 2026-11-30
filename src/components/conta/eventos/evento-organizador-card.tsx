@@ -3,10 +3,11 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Ban, Calculator, Copy, ExternalLink, MoreHorizontal, Pencil, Send, Ticket } from "lucide-react";
+import { Ban, Calculator, CircleAlert, CircleCheck, Copy, ExternalLink, MoreHorizontal, Pencil, Send, Ticket } from "lucide-react";
 import { CategoryPill, EventMedia } from "@/components/home/events/event-media";
 import { formatEventDate, formatPrice } from "@/components/home/events/format";
 import { useToast } from "@/components/toast";
+import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -24,11 +25,43 @@ import {
   type EventoOrganizador,
   type PapelOrganizador,
 } from "@/types/organizacao";
+import { useResumoPlanejamento } from "@/hooks/useResumoPlanejamento";
 import { getApiErrorMessage } from "@/lib/api/errors";
 import { cancelarEvento, duplicarEvento, publicarEvento } from "@/lib/api/organizer-events";
 import { ConfirmarAcaoEventoModal, type AcaoEvento } from "./editor/confirmar-acao-evento-modal";
 import { canEditEvent } from "./editor/evento-editor.data";
+import { formatarMoeda, formatarNumero } from "./planejamento/planejamento.data";
+import { coberturaDosLotes, type CoberturaLotes } from "./planejamento/vendas.data";
 import { StatusEventoBadge } from "./status-evento-badge";
+
+function EquilibrioResumo({ cobertura, vendidos }: { cobertura: CoberturaLotes; vendidos: number }) {
+  const base = "flex items-center gap-1 text-[11px] font-medium";
+  switch (cobertura.tipo) {
+    case "sem-despesas":
+      return <p className={base}>Sem orçamento planejado</p>;
+    case "sem-lotes":
+      return <p className={base}>Despesas de {formatarMoeda(cobertura.despesaTotal)} · crie os lotes</p>;
+    case "nao-cobre":
+      return (
+        <p className={cn(base, "text-amber-800 dark:text-amber-200")}>
+          <CircleAlert aria-hidden="true" className="size-3 shrink-0" />
+          Lotes não pagam as despesas (faltam {formatarMoeda(cobertura.falta)})
+        </p>
+      );
+    case "cobre":
+      return vendidos >= cobertura.ingressos ? (
+        <p className={cn(base, "text-[#247b50] dark:text-[#4fc98a]")}>
+          <CircleCheck aria-hidden="true" className="size-3 shrink-0" />
+          Vendas já pagam o evento
+        </p>
+      ) : (
+        <p className={base}>
+          Paga o evento com {formatarNumero(cobertura.ingressos)} vendidos · faltam{" "}
+          {formatarNumero(cobertura.ingressos - vendidos)}
+        </p>
+      );
+  }
+}
 
 interface EventoOrganizadorCardProps {
   evento: EventoOrganizador;
@@ -50,6 +83,16 @@ export function EventoOrganizadorCard({ evento, papel, onAlterado }: EventoOrgan
   const showDuplicate = canDuplicateEvent(papel);
   const showCancel = canCancelEvent(papel, evento.status);
   const editarHref = `/meus-eventos/${evento.id}/editar`;
+  const planejamentoHref = `/meus-eventos/${evento.id}/planejamento`;
+  const resumoPlanejamento = useResumoPlanejamento(showEdit ? evento.id : null);
+  const cobertura =
+    resumoPlanejamento.status === "pronto"
+      ? coberturaDosLotes(resumoPlanejamento.resumo.lotes, resumoPlanejamento.resumo.despesaTotal)
+      : null;
+  const marcoEquilibrio =
+    cobertura?.tipo === "cobre" && evento.capacidade > 0
+      ? Math.min(100, (cobertura.ingressos / evento.capacidade) * 100)
+      : null;
 
   const handlePrimaryAction = () => {
     router.push(evento.status === "draft" ? editarHref : `${editarHref}?etapa=lotes`);
@@ -89,6 +132,7 @@ export function EventoOrganizadorCard({ evento, papel, onAlterado }: EventoOrgan
         category={evento.categoria}
         startDate={evento.dataInicio}
         soldOut={evento.capacidade > 0 && evento.ingressosVendidos >= evento.capacidade}
+        photoUrl={evento.photoUrl}
         className="h-36 w-full shrink-0 sm:h-auto sm:min-h-44 sm:w-2/5"
       />
 
@@ -126,6 +170,15 @@ export function EventoOrganizadorCard({ evento, papel, onAlterado }: EventoOrgan
               className="block size-full text-hubee-600 dark:text-hubee-400"
             >
               <rect x={0} y={0} width={evento.percentualVendido} height={6} fill="currentColor" />
+              {marcoEquilibrio !== null && (
+                <rect
+                  x={Math.min(99.4, marcoEquilibrio)}
+                  y={0}
+                  width={0.6}
+                  height={6}
+                  className="fill-hubee-900 dark:fill-hubee-50"
+                />
+              )}
             </svg>
           </div>
           <div className="flex items-center justify-between gap-2 text-[11px] font-medium text-hubee-750 dark:text-hubee-200">
@@ -138,6 +191,7 @@ export function EventoOrganizadorCard({ evento, papel, onAlterado }: EventoOrgan
               {evento.percentualVendido}%
             </span>
           </div>
+          {cobertura && <EquilibrioResumo cobertura={cobertura} vendidos={evento.ingressosVendidos} />}
         </div>
 
         <div className="mt-auto flex flex-wrap items-end justify-between gap-2 pt-2">
@@ -169,6 +223,20 @@ export function EventoOrganizadorCard({ evento, papel, onAlterado }: EventoOrgan
                 className="rounded-full bg-hubee-750 px-3.5 text-xs font-semibold text-hubee-50 hover:bg-hubee-800 focus-visible:ring-hubee-800 dark:bg-hubee-400 dark:text-hubee-800 dark:hover:bg-hubee-300"
               >
                 {primaryLabel}
+              </Button>
+            )}
+
+            {showEdit && (
+              <Button
+                asChild
+                size="sm"
+                variant="outline"
+                className="rounded-full border-hubee-400 bg-hubee-50 px-3 text-xs font-semibold text-hubee-800 hover:bg-hubee-200 dark:border-hubee-50/15 dark:bg-hubee-850 dark:text-hubee-50 dark:hover:bg-hubee-50/10"
+              >
+                <Link href={planejamentoHref} aria-label={`Planejamento do evento ${evento.nome}`}>
+                  <Calculator aria-hidden="true" className="size-3.5" />
+                  Planejamento
+                </Link>
               </Button>
             )}
 
@@ -206,12 +274,6 @@ export function EventoOrganizadorCard({ evento, papel, onAlterado }: EventoOrgan
                         <Link href={`${editarHref}?etapa=lotes`}>
                           <Ticket aria-hidden="true" />
                           Gerenciar lotes
-                        </Link>
-                      </DropdownMenuItem>
-                      <DropdownMenuItem asChild>
-                        <Link href={`/meus-eventos/${evento.id}/planejamento`}>
-                          <Calculator aria-hidden="true" />
-                          Planejamento
                         </Link>
                       </DropdownMenuItem>
                     </>

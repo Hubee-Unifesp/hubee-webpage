@@ -19,12 +19,14 @@ export interface EventSummary {
   organizerId?: string;
   organizerName: string;
   venueName: string;
+  city?: string;
   startDate: string;
   endDate: string;
   price: number | null;
   batchLabel?: string;
   capacity: number | null;
   ticketsSold: number | null;
+  photoUrl?: string | null;
 }
 
 export interface CategorySummary {
@@ -42,6 +44,7 @@ export interface HomeEvents {
   sellingOut: EventSummary[];
   free: EventSummary[];
   categories: CategorySummary[];
+  cities: string[];
   upcoming: EventSummary[];
 }
 
@@ -67,6 +70,7 @@ export interface ApiEventListItem extends ApiEvent {
   organizerName?: string;
   capacity?: number | null;
   ticketsSold?: number | null;
+  photoUrl?: string | null;
 }
 
 /** Resposta paginada retornada por `GET /events` (`EventPageResponseDto`). */
@@ -122,6 +126,8 @@ export interface ApiTicketType {
   available?: number;
   ticketsSold?: number;
   soldOut?: boolean;
+  modality?: string;
+  description?: string | null;
 }
 
 /** Contrato retornado por `GET /events/summary` (`EventSummaryResponseDto`). */
@@ -140,6 +146,7 @@ export interface ApiEventSummary {
   minPriceBatch: string | null;
   capacity: number | null;
   ticketsSold: number | null;
+  photoUrl?: string | null;
 }
 
 /** Contrato retornado por `GET /events/:id` (`EventDetailResponseDto`). */
@@ -199,10 +206,16 @@ export interface EventOrganizer {
 }
 
 /** Lote de ingresso (`TicketTypeResponseDto`); `soldOut` é derivado no front. */
+export const TICKET_MODALITIES = ["inteira", "meia", "estudante", "vip", "cortesia"] as const;
+
+export type TicketModality = (typeof TICKET_MODALITIES)[number];
+
 export interface EventTicketType {
   id: string;
   batch: string;
   price: number;
+  modality: TicketModality;
+  description: string | null;
   soldOut: boolean;
   /** Saldo real informado pela API; `null` quando a API não o envia. */
   available: number | null;

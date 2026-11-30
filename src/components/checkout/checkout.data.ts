@@ -1,7 +1,9 @@
 import { subtotal as calcularSubtotal } from "@/lib/carrinho";
 import { ticketTypeLabel } from "@/lib/api/orders";
 import type { ApiPaymentMethod } from "@/lib/api/orders.types";
-import type { PaymentMethod } from "@/lib/validations/checkout.schema";
+import type { UpdateMePayload } from "@/lib/api/users";
+import { onlyDigits, type CheckoutFormInputs, type PaymentMethod } from "@/lib/validations/checkout.schema";
+import type { Usuario } from "@/types/usuario";
 import type { CartItem } from "@/types/carrinho";
 
 /**
@@ -135,4 +137,22 @@ export function numeroDoPedido(pedidoId: string): string {
  */
 export function toApiPaymentMethod(method: PaymentMethod): ApiPaymentMethod {
   return method === "pix" ? "pix" : "cartao_credito";
+}
+
+type PerfilDoComprador = Pick<Usuario, "cpf" | "phone" | "birthDate">;
+
+export function dadosDoPerfilParaSalvar(
+  usuario: PerfilDoComprador,
+  dados: Pick<CheckoutFormInputs, "cpf" | "phone" | "birthDate">,
+): UpdateMePayload | null {
+  const payload: UpdateMePayload = {};
+  const cpf = onlyDigits(dados.cpf);
+  const telefone = onlyDigits(dados.phone);
+  const nascimento = dados.birthDate.trim();
+
+  if (!usuario.cpf && cpf) payload.cpf = cpf;
+  if (telefone && telefone !== onlyDigits(usuario.phone ?? "")) payload.phone = telefone;
+  if (!usuario.birthDate && nascimento) payload.birthDate = nascimento;
+
+  return Object.keys(payload).length > 0 ? payload : null;
 }

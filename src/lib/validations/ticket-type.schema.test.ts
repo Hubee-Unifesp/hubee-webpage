@@ -147,6 +147,7 @@ describe("toLotePayload", () => {
     const values = ticketTypeSchema.parse({
       batch: "  VIP Pista  ",
       modality: "vip",
+      description: "  Área em frente ao palco.  ",
       price: "1.250,50",
       quantity: "30",
       salesStartDate: "2026-11-10T09:00",
@@ -156,10 +157,33 @@ describe("toLotePayload", () => {
     expect(toLotePayload(values)).toEqual({
       batch: "VIP Pista",
       modality: "vip",
+      description: "Área em frente ao palco.",
       price: 1250.5,
       quantity: 30,
       salesStartDate: new Date("2026-11-10T09:00").toISOString(),
       salesEndDate: null,
     });
+  });
+});
+
+describe("descrição do lote", () => {
+  it("envia null quando a descrição fica em branco", () => {
+    const values = ticketTypeSchema.parse({
+      batch: "1º Lote",
+      modality: "inteira",
+      description: "   ",
+      price: "10",
+      quantity: "10",
+      salesStartDate: "",
+      salesEndDate: "",
+    });
+
+    expect(toLotePayload(values).description).toBeNull();
+  });
+
+  it("recusa descrição com mais de 500 caracteres", () => {
+    expect(errors({ description: "a".repeat(501) }).description).toBe(
+      "A descrição deve ter no máximo 500 caracteres.",
+    );
   });
 });

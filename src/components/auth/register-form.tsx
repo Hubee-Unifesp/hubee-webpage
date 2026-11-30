@@ -31,6 +31,7 @@ interface RegisterFormProps {
   error?: string | null;
   emailError?: string | null;
   successMessage?: string | null;
+  loginHref?: string;
 }
 
 export function RegisterForm({
@@ -41,6 +42,7 @@ export function RegisterForm({
   error,
   emailError,
   successMessage,
+  loginHref = "/login",
 }: RegisterFormProps) {
   const {
     control,
@@ -158,7 +160,7 @@ export function RegisterForm({
 
       <p className="mt-6 text-sm text-hubee-750 dark:text-hubee-neutral-50">
         Já tem uma conta Hubee?
-        <Link href="/login" className={`mt-2 block ${authLinkClassName}`}>
+        <Link href={loginHref} className={`mt-2 block ${authLinkClassName}`}>
           Fazer login
         </Link>
       </p>

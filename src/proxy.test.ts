@@ -29,7 +29,17 @@ describe("proxy (BUG-20 e BUG-25)", () => {
     const response = proxy(requestFor(pathname));
 
     expect(response.status).toBe(307);
-    expect(response.headers.get("location")).toBe("http://localhost:3001/login");
+    expect(response.headers.get("location")).toBe(
+      `http://localhost:3001/login?redirect=${encodeURIComponent(pathname)}`,
+    );
+  });
+
+  it("preserva a query do destino ao redirecionar para /login", () => {
+    const response = proxy(requestFor("/checkout?pedido=42"));
+
+    expect(response.headers.get("location")).toBe(
+      `http://localhost:3001/login?redirect=${encodeURIComponent("/checkout?pedido=42")}`,
+    );
   });
 
   it.each([
@@ -70,6 +80,18 @@ describe("proxy (BUG-20 e BUG-25)", () => {
       expect(response.headers.get("location")).toBe("http://localhost:3001/");
     },
   );
+
+  it("leva sessão ativa em /login ao destino seguro de redirect", () => {
+    const response = proxy(requestFor("/login?redirect=%2Fcarrinho", "jwt-ativo"));
+
+    expect(response.headers.get("location")).toBe("http://localhost:3001/carrinho");
+  });
+
+  it("ignora redirect externo em /login com sessão ativa", () => {
+    const response = proxy(requestFor("/login?redirect=%2F%2Fmalicioso.com", "jwt-ativo"));
+
+    expect(response.headers.get("location")).toBe("http://localhost:3001/");
+  });
 
   it.each(["/conta/perfil", "/eventos", "/rota-inexistente"])(
     "permite acesso autenticado em %s",

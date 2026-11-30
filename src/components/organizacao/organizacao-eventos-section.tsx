@@ -80,6 +80,7 @@ interface OrganizacaoEventosSectionProps {
   eventos: readonly EventoOrganizador[];
   status: "loading" | "ok" | "error";
   papel: PapelOrganizador;
+  organizacaoNome?: string;
   onRetry: () => void;
   onEventoAlterado: () => void;
 }
@@ -92,6 +93,7 @@ export function OrganizacaoEventosSection({
   eventos,
   status,
   papel,
+  organizacaoNome,
   onRetry,
   onEventoAlterado,
 }: OrganizacaoEventosSectionProps) {
@@ -329,6 +331,7 @@ export function OrganizacaoEventosSection({
 
       <CustomizarEventoModal
         evento={eventoCustomizando}
+        organizacaoNome={organizacaoNome}
         onClose={() => setEventoCustomizando(null)}
         onSalvo={onEventoAlterado}
       />

@@ -1,15 +1,17 @@
 "use client";
 
-import { useCallback, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, Ban, Building2, CalendarX, CloudOff, Info, Lock, Sparkles } from "lucide-react";
+import { ArrowLeft, Ban, Building2, CalendarX, CloudOff, Info, Lock } from "lucide-react";
 import { ContaPageTitle } from "@/components/conta/conta-card";
 import { EmptyState } from "@/components/empty-state";
 import { Skeleton } from "@/components/skeleton";
 import { useToast } from "@/components/toast";
 import { Button } from "@/components/ui/button";
 import { useEventoEditor } from "@/hooks/useEventoEditor";
+import { useResumoPlanejamento } from "@/hooks/useResumoPlanejamento";
+import type { ProtecaoEvento } from "@/hooks/useProtecaoEvento";
 import { getApiErrorMessage } from "@/lib/api/errors";
 import { carregarLotesSugeridos, salvarLotesSugeridos, type LoteSugerido } from "@/lib/lotes-sugeridos";
 import { canCancelEvent } from "@/types/organizacao";
@@ -18,8 +20,9 @@ import { StatusEventoBadge } from "../status-evento-badge";
 import { ConfirmarAcaoEventoModal, type AcaoEvento } from "./confirmar-acao-evento-modal";
 import { DadosEventoForm } from "./dados-evento-form";
 import { EtapasEvento } from "./etapas-evento";
-import { canEditEvent, type EtapaEvento } from "./evento-editor.data";
+import { canEditEvent, etapaAposCriar, type EtapaEvento, type FluxoCriacao } from "./evento-editor.data";
 import { IngressosEvento } from "./ingressos-evento";
+import { PlanejamentoEtapa } from "./planejamento-etapa";
 import { RevisaoEvento } from "./revisao-evento";
 
 const avisoClassName =
@@ -54,44 +57,25 @@ function EditorSkeleton() {
   );
 }
 
-function AtalhoAssistente() {
-  return (
-    <Link
-      href="/meus-eventos/novo/assistente"
-      className="group flex items-center gap-3 rounded-xl border border-hubee-400 bg-[#FFF9E6] px-4 py-3.5 shadow-sm outline-none focus-visible:ring-3 focus-visible:ring-hubee-800 md:px-6 dark:border-hubee-400/35 dark:bg-hubee-850 dark:focus-visible:ring-hubee-400"
-    >
-      <span
-        aria-hidden="true"
-        className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-hubee-200 text-hubee-800 dark:bg-hubee-400/15 dark:text-hubee-400"
-      >
-        <Sparkles className="size-4.5" />
-      </span>
-      <span className="min-w-0 flex-1">
-        <span className="block text-sm font-bold text-hubee-800 md:text-base dark:text-hubee-50">
-          Prefere criar conversando?
-        </span>
-        <span className="block text-xs text-hubee-neutral-300 dark:text-hubee-200">
-          O assistente pergunta o que precisa e monta o rascunho do evento para você.
-        </span>
-      </span>
-      <span className="shrink-0 rounded-lg bg-hubee-800 px-3 py-2 text-xs font-semibold text-hubee-50 group-hover:bg-hubee-900 dark:bg-hubee-400 dark:text-hubee-800">
-        Criar com assistente
-      </span>
-    </Link>
-  );
-}
-
 interface EventoEditorProps {
   eventoId?: string;
   etapaInicial?: EtapaEvento;
+  fluxoCriacao?: FluxoCriacao;
 }
 
-export function EventoEditor({ eventoId, etapaInicial = "dados" }: EventoEditorProps) {
+export function EventoEditor({ eventoId, etapaInicial = "dados", fluxoCriacao = "planejamento" }: EventoEditorProps) {
   const router = useRouter();
   const toast = useToast();
   const [etapa, setEtapa] = useState<EtapaEvento>(etapaInicial);
   const [acao, setAcao] = useState<AcaoEvento | null>(null);
   const [acabouDePublicar, setAcabouDePublicar] = useState(false);
+  const protecaoDados = useRef<ProtecaoEvento | null>(null);
+  const registrarProtecao = useCallback((protecao: ProtecaoEvento | null) => {
+    protecaoDados.current = protecao;
+  }, []);
+  function trocarEtapa(proxima: EtapaEvento) {
+    if (proxima !== etapa && (protecaoDados.current?.confirmarSaida() ?? true)) setEtapa(proxima);
+  }
   // Sobrevivem à troca de rota feita ao criar o rascunho. A página remonta o editor por evento (`key`) e
   // só mostra o painel depois do carregamento, então ler a sessão aqui não diverge do HTML do servidor.
   const [lotesSugeridos, setLotesSugeridos] = useState<LoteSugerido[]>(() =>
@@ -113,6 +97,8 @@ export function EventoEditor({ eventoId, etapaInicial = "dados" }: EventoEditorP
     editarLote,
     excluirLote,
   } = useEventoEditor(eventoId);
+  const versaoLotes = evento?.lotes.map((lote) => `${lote.id}:${lote.price}:${lote.quantity}`).join("|") ?? "";
+  const resumoPlanejamento = useResumoPlanejamento(evento?.id ?? null, versaoLotes);
 
   const handleResolverLoteSugerido = useCallback(
     (sugestao: LoteSugerido) => {
@@ -195,20 +181,22 @@ export function EventoEditor({ eventoId, etapaInicial = "dados" }: EventoEditorP
   const somenteLeitura = !canEditEvent(papel, evento?.status);
   const podeCancelar = evento !== null && canCancelEvent(papel, evento.status);
 
-  async function handleSalvarDados(payload: EventoPayload, capa: File | null) {
+  async function handleSalvarDados(payload: EventoPayload, capa: File | null, destino?: FluxoCriacao) {
     const criando = evento === null;
     try {
       const { evento: salvo, erroCapa } = await salvarDados(payload, capa);
       if (erroCapa) {
         toast.error(`${criando ? "Rascunho criado" : "Dados salvos"}, mas a capa não foi enviada: ${erroCapa}`);
+        return;
       } else {
         toast.success(criando ? "Rascunho criado com sucesso." : "Dados do evento salvos.");
       }
-      if (criando) {
-        router.replace(`/meus-eventos/${salvo.id}/editar?etapa=lotes`);
+      protecaoDados.current?.limpar();
+      if (!eventoId) {
+        router.replace(`/meus-eventos/${salvo.id}/editar?etapa=${etapaAposCriar(destino ?? fluxoCriacao)}`);
         return;
       }
-      setEtapa("lotes");
+      setEtapa("planejamento");
     } catch (error) {
       toast.error(getApiErrorMessage(error));
     }
@@ -282,21 +270,36 @@ export function EventoEditor({ eventoId, etapaInicial = "dados" }: EventoEditorP
         )
       )}
 
-      <EtapasEvento atual={etapa} onChange={setEtapa} bloquearSeguintes={evento === null} />
+      <EtapasEvento atual={etapa} onChange={trocarEtapa} bloquearSeguintes={evento === null} />
 
       {etapa === "dados" && (
         <div className="flex flex-col gap-4">
-          {!evento && !somenteLeitura && <AtalhoAssistente />}
           <DadosEventoForm
+            key={organizacaoAtiva.orgId}
             evento={evento}
             locais={locais}
             organizerId={organizacaoAtiva.orgId}
+            organizacaoNome={organizacaoAtiva.nome}
             somenteLeitura={somenteLeitura}
+            rascunhoId={eventoId ?? "novo"}
+            onProtecaoChange={registrarProtecao}
             onCriarLocal={handleCriarLocal}
             onSubmit={handleSalvarDados}
-            onContinuar={() => setEtapa("lotes")}
+            onContinuar={() => setEtapa("planejamento")}
+            destinoPrincipal={fluxoCriacao}
           />
         </div>
+      )}
+
+      {etapa === "planejamento" && evento && (
+        <PlanejamentoEtapa
+          eventoId={evento.id}
+          estado={resumoPlanejamento}
+          onDefinirPublico={resumoPlanejamento.definirPublicoEsperado}
+          somenteLeitura={somenteLeitura}
+          onVoltar={() => setEtapa("dados")}
+          onContinuar={() => setEtapa("lotes")}
+        />
       )}
 
       {etapa === "lotes" && evento && (
@@ -308,7 +311,8 @@ export function EventoEditor({ eventoId, etapaInicial = "dados" }: EventoEditorP
           onExcluirLote={excluirLote}
           lotesSugeridos={lotesSugeridos}
           onResolverLoteSugerido={handleResolverLoteSugerido}
-          onVoltar={() => setEtapa("dados")}
+          resumoPlanejamento={resumoPlanejamento}
+          onVoltar={() => setEtapa("planejamento")}
           onContinuar={() => setEtapa("revisao")}
         />
       )}
@@ -319,6 +323,7 @@ export function EventoEditor({ eventoId, etapaInicial = "dados" }: EventoEditorP
           local={local}
           somenteLeitura={somenteLeitura}
           acabouDePublicar={acabouDePublicar}
+          resumoPlanejamento={resumoPlanejamento}
           onVoltar={() => setEtapa("lotes")}
           onPublicar={() => setAcao("publicar")}
         />

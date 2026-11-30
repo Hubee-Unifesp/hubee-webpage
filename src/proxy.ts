@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import type { NextRequest } from 'next/server';
+import { safeRedirectPath, withRedirect } from '@/lib/auth/redirect';
 
 const AUTH_ROUTES = ['/login', '/cadastro'];
 
@@ -28,11 +29,13 @@ export function proxy(request: NextRequest) {
   );
 
   if (!token && isProtectedRoute) {
-    return NextResponse.redirect(new URL('/login', request.url));
+    const destination = `${pathname}${request.nextUrl.search}`;
+    return NextResponse.redirect(new URL(withRedirect('/login', destination), request.url));
   }
 
   if (token && isAuthRoute) {
-    return NextResponse.redirect(new URL('/', request.url));
+    const destination = safeRedirectPath(request.nextUrl.searchParams.get('redirect')) ?? '/';
+    return NextResponse.redirect(new URL(destination, request.url));
   }
 
   return NextResponse.next();

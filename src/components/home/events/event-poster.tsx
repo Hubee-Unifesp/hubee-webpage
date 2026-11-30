@@ -4,20 +4,22 @@ import { isSoldOut, soldRatio, type EventSummary } from "@/lib/api/events";
 import { displayFont } from "@/lib/fonts";
 import { cn } from "@/lib/utils";
 import { categoryConfig } from "./categories.config";
-import { CategoryPill, DateBadge, HexPattern } from "./event-media";
+import { CategoryPill, DateBadge, EventCover, HexPattern } from "./event-media";
 import { formatEventDate, formatPrice } from "./format";
 import { eventHref } from "./links";
 
 interface EventArtProps {
   event: EventSummary;
+  capa?: React.ReactNode;
   soldOut: boolean;
   className?: string;
   titleClassName?: string;
   children?: React.ReactNode;
 }
 
-function EventArt({ event, soldOut, className, titleClassName, children }: EventArtProps) {
+function EventArt({ event, capa, soldOut, className, titleClassName, children }: EventArtProps) {
   const { icon: Icon, mediaClassName, patternClassName } = categoryConfig[event.category];
+  const temCapa = Boolean(capa ?? event.photoUrl);
 
   return (
     <div
@@ -28,12 +30,24 @@ function EventArt({ event, soldOut, className, titleClassName, children }: Event
         className,
       )}
     >
-      <HexPattern className={cn("-z-10", patternClassName)} />
-      <Icon
-        aria-hidden="true"
-        strokeWidth={1.1}
-        className="absolute -top-[6%] -right-[4%] -z-10 size-[46%] opacity-25 transition-transform duration-700 group-hover:scale-110 group-hover:-rotate-6 motion-reduce:transition-none"
-      />
+      {temCapa ? (
+        <>
+          <EventCover photoUrl={event.photoUrl} capa={capa} sizes="(min-width: 768px) 50vw, 100vw" />
+          <div
+            aria-hidden="true"
+            className="absolute inset-0 -z-10 bg-linear-to-t from-hubee-900/85 via-hubee-900/25 to-transparent"
+          />
+        </>
+      ) : (
+        <>
+          <HexPattern className={cn("-z-10", patternClassName)} />
+          <Icon
+            aria-hidden="true"
+            strokeWidth={1.1}
+            className="absolute -top-[6%] -right-[4%] -z-10 size-[46%] opacity-25 transition-transform duration-700 group-hover:scale-110 group-hover:-rotate-6 motion-reduce:transition-none"
+          />
+        </>
+      )}
       <DateBadge date={event.startDate} />
       {soldOut && (
         <span className="absolute top-3 right-3 rounded-full bg-hubee-900 px-2.5 py-1 text-xs font-semibold text-hubee-50">
@@ -44,6 +58,7 @@ function EventArt({ event, soldOut, className, titleClassName, children }: Event
         className={cn(
           displayFont.className,
           "absolute inset-x-4 bottom-3 line-clamp-2 leading-[0.95] uppercase",
+          temCapa && "text-white",
           titleClassName,
         )}
       >
@@ -56,12 +71,19 @@ function EventArt({ event, soldOut, className, titleClassName, children }: Event
 
 interface EventPosterProps {
   event: EventSummary;
+  capa?: React.ReactNode;
   rank?: number;
   showSalesProgress?: boolean;
   headingLevel?: "h3" | "h4";
 }
 
-export function EventPoster({ event, rank, showSalesProgress = false, headingLevel: Heading = "h4" }: EventPosterProps) {
+export function EventPoster({
+  event,
+  capa,
+  rank,
+  showSalesProgress = false,
+  headingLevel: Heading = "h4",
+}: EventPosterProps) {
   const soldOut = isSoldOut(event);
 
   return (
@@ -81,6 +103,7 @@ export function EventPoster({ event, rank, showSalesProgress = false, headingLev
       <div className="flex h-full min-w-0 flex-1 flex-col">
         <EventArt
           event={event}
+          capa={capa}
           soldOut={soldOut}
           className="aspect-[16/11] group-hover:-translate-y-1 group-hover:scale-[1.03]"
           titleClassName="text-[clamp(1.5rem,2.1vw,2rem)]"

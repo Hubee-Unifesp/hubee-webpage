@@ -21,6 +21,7 @@ import {
   updateParcela,
   getDespesas,
   getPlanejamentoEvento,
+  getResumoPlanejamento,
   updateDespesa,
   updatePublicoEsperado,
   type ApiDespesa,
@@ -101,7 +102,20 @@ describe("planning api", () => {
               name: "Codeniver",
               startDate: "2026-12-01T20:00:00Z",
               endDate: "2026-12-02T03:00:00Z",
+              status: "published",
               venue: { name: "Espaço Hubee" },
+              ticketTypes: [
+                {
+                  id: "l1",
+                  batch: "1º Lote",
+                  modality: "inteira",
+                  price: "50.00",
+                  quantity: 85,
+                  available: 60,
+                  salesStartDate: null,
+                  salesEndDate: null,
+                },
+              ],
             },
           },
     );
@@ -112,11 +126,46 @@ describe("planning api", () => {
         name: "Codeniver",
         startDate: "2026-12-01T20:00:00Z",
         endDate: "2026-12-02T03:00:00Z",
+        salesStartDate: null,
         venueName: "Espaço Hubee",
         expectedAudience: 300,
+        status: "published",
       },
       lotes: [{ id: "l1", batch: "1º Lote", price: 50, quantity: 85, modality: "inteira", sequential: true }],
+      lotesVenda: [
+        {
+          id: "l1",
+          batch: "1º Lote",
+          modality: "inteira",
+          description: null,
+          price: 50,
+          quantity: 85,
+          available: 60,
+          salesStartDate: null,
+          salesEndDate: null,
+        },
+      ],
     });
+  });
+
+  it("resume despesas, público e lotes do planejamento", async () => {
+    getMock.mockResolvedValue({
+      data: {
+        expectedAudience: null,
+        expenses: { total: "4200.50", itemCount: 3 },
+        tickets: {
+          lots: [{ id: "l1", batch: "1º Lote", price: "50.00", quantity: 85, modality: "inteira", sequential: true }],
+        },
+      },
+    });
+
+    await expect(getResumoPlanejamento("e1")).resolves.toEqual({
+      publicoEsperado: null,
+      despesaTotal: 4200.5,
+      itensDespesa: 3,
+      lotes: [{ id: "l1", batch: "1º Lote", price: 50, quantity: 85, modality: "inteira", sequential: true }],
+    });
+    expect(getMock).toHaveBeenCalledWith("/events/e1/planning/summary");
   });
 
   it("usa as rotas aninhadas de parcelas e o cronograma do evento", async () => {

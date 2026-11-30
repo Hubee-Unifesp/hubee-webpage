@@ -25,7 +25,7 @@ import {
   labelClassName,
   selectClassName,
 } from "../editor/estilos";
-import { valorDisponivel } from "./cronograma.data";
+import { paraDataInput, valorDisponivel } from "./cronograma.data";
 import { formatarMoeda } from "./planejamento.data";
 
 const FORMAS_DE_PAGAMENTO = ["Pix", "Transferência", "Boleto", "Cartão de crédito", "Dinheiro"];
@@ -37,9 +37,16 @@ interface ParcelaFormModalProps {
   despesas: readonly DespesaPlanejamento[];
   parcelas: readonly ParcelaDespesa[];
   onSubmit: (despesaId: string, payload: ParcelaPayload) => Promise<void>;
+  inicial?: ParcelaInicial | null;
 }
 
-export function ParcelaFormModal({ open, onOpenChange, parcela, despesas, parcelas, onSubmit }: ParcelaFormModalProps) {
+export interface ParcelaInicial {
+  expenseId?: string;
+  dueDate?: string;
+  amount?: number | null;
+}
+
+export function ParcelaFormModal({ open, onOpenChange, parcela, despesas, parcelas, onSubmit, inicial = null }: ParcelaFormModalProps) {
   const formId = useId();
   const formasId = useId();
   const edicao = parcela !== null;
@@ -59,8 +66,16 @@ export function ParcelaFormModal({ open, onOpenChange, parcela, despesas, parcel
   });
 
   useEffect(() => {
-    if (open) reset(parcela ? toInstallmentFormInputs(parcela) : emptyInstallmentForm());
-  }, [open, parcela, reset]);
+    if (!open) return;
+    if (parcela) {
+      reset(toInstallmentFormInputs(parcela));
+      return;
+    }
+    reset({
+      ...emptyInstallmentForm(inicial?.expenseId ?? "", inicial?.amount ?? null),
+      dueDate: inicial?.dueDate ? paraDataInput(inicial.dueDate) : "",
+    });
+  }, [open, parcela, inicial, reset]);
 
   const despesaId = useWatch({ control, name: "expenseId" });
   const despesa = despesas.find((item) => item.id === despesaId) ?? null;

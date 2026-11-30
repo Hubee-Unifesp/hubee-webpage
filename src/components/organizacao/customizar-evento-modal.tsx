@@ -3,12 +3,13 @@
 import { useEffect, useId, useState } from "react";
 import Link from "next/link";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useForm } from "react-hook-form";
+import { useForm, useWatch } from "react-hook-form";
 import { z } from "zod";
 import { ExternalLink, Loader2 } from "lucide-react";
 import { AuthField, AuthInput, authInputClassName, fieldA11y } from "@/components/auth/auth-field";
 import { FormAlert } from "@/components/auth/form-alert";
 import { CapaUpload } from "@/components/conta/eventos/editor/capa-upload";
+import { montarPreviaCapa } from "@/components/conta/eventos/editor/evento-editor.data";
 import { fieldInputClassName, fieldLabelClassName } from "@/components/conta/perfil/perfil-styles";
 import { Modal } from "@/components/modal";
 import { Skeleton } from "@/components/skeleton";
@@ -51,6 +52,7 @@ type QuickEventFormValues = z.output<typeof quickEventSchema>;
 
 interface CustomizarEventoModalProps {
   evento: EventoOrganizador | null;
+  organizacaoNome?: string;
   onClose: () => void;
   onSalvo: () => void;
 }
@@ -63,7 +65,7 @@ type ModalLoadState =
  * Modal de customização rápida do evento direto em `/minha-organizacao`:
  * envia nova capa 16:9 (`PATCH /events/:id/photo`) e atualiza nome, edição e descrição (`PATCH /events/:id`).
  */
-export function CustomizarEventoModal({ evento, onClose, onSalvo }: CustomizarEventoModalProps) {
+export function CustomizarEventoModal({ evento, organizacaoNome, onClose, onSalvo }: CustomizarEventoModalProps) {
   const toast = useToast();
   const formId = useId();
   const nomeId = useId();
@@ -76,6 +78,7 @@ export function CustomizarEventoModal({ evento, onClose, onSalvo }: CustomizarEv
   const [erroFormulario, setErroFormulario] = useState<string | null>(null);
 
   const {
+    control,
     register,
     handleSubmit,
     reset,
@@ -87,6 +90,8 @@ export function CustomizarEventoModal({ evento, onClose, onSalvo }: CustomizarEv
     shouldFocusError: true,
     defaultValues: { name: "", edition: "", description: "" },
   });
+
+  const [nomeAtual, edicaoAtual] = useWatch({ control, name: ["name", "edition"] });
 
   const eventId = evento?.id ?? null;
 
@@ -279,6 +284,17 @@ export function CustomizarEventoModal({ evento, onClose, onSalvo }: CustomizarEv
               photoUrl={editavel.photoUrl}
               arquivo={arquivoCapa}
               onChange={setArquivoCapa}
+              previa={montarPreviaCapa({
+                name: nomeAtual,
+                edition: edicaoAtual,
+                category: editavel.category,
+                ageRating: editavel.ageRating,
+                startDate: editavel.startDate,
+                endDate: editavel.endDate,
+                venueName: evento?.local,
+                organizerName: organizacaoNome,
+                lotes: editavel.lotes,
+              })}
               disabled={isSubmitting}
             />
           </div>

@@ -35,7 +35,7 @@ describe("apiClient (BUG-23 e BUG-24)", () => {
   const localStorageMock = createStorageMock();
   const sessionStorageMock = createStorageMock();
   let cookieJar = "";
-  let locationMock: { pathname: string; href: string; protocol: string };
+  let locationMock: { pathname: string; search: string; href: string; protocol: string };
 
   beforeEach(() => {
     resetApiStatus();
@@ -44,6 +44,7 @@ describe("apiClient (BUG-23 e BUG-24)", () => {
     cookieJar = "";
     locationMock = {
       pathname: "/conta/perfil",
+      search: "",
       href: "http://localhost:3001/conta/perfil",
       protocol: "http:",
     };
@@ -124,7 +125,16 @@ describe("apiClient (BUG-23 e BUG-24)", () => {
     await expect(apiClient.get("/users/me", { adapter: make401Adapter() })).rejects.toThrow();
 
     expect(getToken()).toBeNull();
-    expect(locationMock.href).toBe("/login");
+    expect(locationMock.href).toBe("/login?redirect=%2Fconta%2Fperfil");
+  });
+
+  it("preserva a query da página atual no redirect após 401", async () => {
+    locationMock.pathname = "/checkout";
+    locationMock.search = "?pedido=42";
+
+    await expect(apiClient.get("/users/me", { adapter: make401Adapter() })).rejects.toThrow();
+
+    expect(locationMock.href).toBe(`/login?redirect=${encodeURIComponent("/checkout?pedido=42")}`);
   });
 
   it("não redireciona em 401 quando usuário está em /cadastro (BUG-23)", async () => {

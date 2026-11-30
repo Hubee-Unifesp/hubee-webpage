@@ -1,6 +1,6 @@
 "use client";
 
-import { forwardRef } from "react";
+import { forwardRef, useState, type KeyboardEvent } from "react";
 import { Check, MoreHorizontal, Pencil, Plus, Search, Sparkles, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -19,10 +19,17 @@ import {
   formatarMoeda,
   formatarNumero,
   GRUPOS_DESPESA,
+  resumoDespesas,
+  totaisPorCategoria,
   type FiltroDespesas,
 } from "./planejamento.data";
 
 export type AbaDespesas = GrupoDespesa | "todos";
+
+export interface ValoresDespesa {
+  quantity: number;
+  unitPrice: number;
+}
 
 interface DespesasListaProps {
   className?: string;
@@ -40,10 +47,18 @@ interface DespesasListaProps {
   onExcluir: (despesa: DespesaPlanejamento) => void;
   onAlternarCotado: (id: string, quoted: boolean) => void;
   onAlternarPago: (id: string, pago: boolean) => void;
+  onEditarValores: (id: string, valores: ValoresDespesa) => void;
 }
 
-const colunas =
-  "md:grid-cols-[minmax(0,2.4fr)_minmax(0,1fr)_minmax(0,1.1fr)_minmax(0,1fr)_6.5rem_6.5rem_2.25rem] md:gap-x-4";
+const CORES_CATEGORIA = [
+  "bg-hubee-800 dark:bg-hubee-300",
+  "bg-hubee-600",
+  "bg-hubee-400",
+  "bg-[#2f80d1]",
+  "bg-[#1f9d55]",
+  "bg-[#c47a2a]",
+  "bg-hubee-neutral-200",
+];
 
 const pillBase =
   "inline-flex h-7 cursor-pointer items-center justify-center gap-1 rounded-full px-2.5 text-xs font-semibold whitespace-nowrap outline-none transition-colors focus-visible:ring-3 focus-visible:ring-hubee-800 dark:focus-visible:ring-hubee-400";
@@ -84,6 +99,137 @@ function Toggle({
   );
 }
 
+function lerNumero(valor: string): number {
+  const texto = valor.trim().replace(/\./g, "").replace(",", ".");
+  return texto === "" ? Number.NaN : Number(texto);
+}
+
+function paraCampo(valor: number): string {
+  return String(valor).replace(".", ",");
+}
+
+function ValorEditavel({
+  despesa,
+  onSalvar,
+}: {
+  despesa: DespesaPlanejamento;
+  onSalvar: (valores: ValoresDespesa) => void;
+}) {
+  const [editando, setEditando] = useState(false);
+  const [quantidade, setQuantidade] = useState("");
+  const [valor, setValor] = useState("");
+  const q = lerNumero(quantidade);
+  const v = lerNumero(valor);
+  const valido = Number.isFinite(q) && q >= 0 && Number.isFinite(v) && v >= 0;
+
+  function abrir() {
+    setQuantidade(paraCampo(despesa.quantity));
+    setValor(paraCampo(despesa.unitPrice));
+    setEditando(true);
+  }
+
+  function salvar() {
+    if (!valido) return;
+    setEditando(false);
+    if (q !== despesa.quantity || v !== despesa.unitPrice) onSalvar({ quantity: q, unitPrice: v });
+  }
+
+  function teclas(event: KeyboardEvent<HTMLInputElement>) {
+    if (event.key === "Enter") {
+      event.preventDefault();
+      salvar();
+    }
+    if (event.key === "Escape") {
+      event.preventDefault();
+      setEditando(false);
+    }
+  }
+
+  if (!editando) {
+    return (
+      <button
+        type="button"
+        onClick={abrir}
+        aria-label={`Editar quantidade e valor de ${despesa.description}`}
+        className={cn(
+          "group inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-xs tabular-nums outline-none hover:bg-hubee-100 focus-visible:ring-3 focus-visible:ring-hubee-800 dark:hover:bg-white/10",
+          textoSecundarioClassName,
+        )}
+      >
+        {formatarNumero(despesa.quantity)} × {despesa.unitPrice > 0 ? formatarMoeda(despesa.unitPrice) : "a cotar"}
+        <Pencil aria-hidden="true" className="size-3 opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100" />
+      </button>
+    );
+  }
+
+  const campo =
+    "h-8 rounded-md border border-hubee-neutral-200 bg-white px-2 text-right text-sm tabular-nums text-hubee-800 outline-none focus-visible:border-hubee-600 focus-visible:ring-3 focus-visible:ring-hubee-500/30 aria-invalid:border-red-500 dark:border-white/20 dark:bg-black/20 dark:text-hubee-50";
+
+  return (
+    <span
+      className="inline-flex items-center gap-1.5"
+      onBlur={(event) => {
+        if (!event.currentTarget.contains(event.relatedTarget as Node | null)) salvar();
+      }}
+    >
+      <input
+        autoFocus
+        inputMode="decimal"
+        value={quantidade}
+        onChange={(event) => setQuantidade(event.target.value)}
+        onKeyDown={teclas}
+        aria-label={`Quantidade de ${despesa.description}`}
+        aria-invalid={!(Number.isFinite(q) && q >= 0)}
+        className={cn(campo, "w-16")}
+      />
+      <span aria-hidden="true" className={textoSecundarioClassName}>
+        ×
+      </span>
+      <span className="relative">
+        <span aria-hidden="true" className={cn("pointer-events-none absolute top-1/2 left-2 -translate-y-1/2 text-xs", textoSecundarioClassName)}>
+          R$
+        </span>
+        <input
+          inputMode="decimal"
+          value={valor}
+          onChange={(event) => setValor(event.target.value)}
+          onKeyDown={teclas}
+          aria-label={`Valor unitário de ${despesa.description}`}
+          aria-invalid={!(Number.isFinite(v) && v >= 0)}
+          className={cn(campo, "w-28 pl-7")}
+        />
+      </span>
+      <button
+        type="button"
+        onClick={salvar}
+        disabled={!valido}
+        aria-label="Salvar quantidade e valor"
+        className="inline-flex size-8 cursor-pointer items-center justify-center rounded-md bg-hubee-800 text-hubee-50 outline-none hover:bg-hubee-900 focus-visible:ring-3 focus-visible:ring-hubee-800 disabled:opacity-50 dark:bg-hubee-400 dark:text-hubee-900"
+      >
+        <Check aria-hidden="true" className="size-4" />
+      </button>
+    </span>
+  );
+}
+
+function Indicador({ rotulo, valor, detalhe, tom }: { rotulo: string; valor: string; detalhe?: string; tom?: "positivo" | "alerta" }) {
+  return (
+    <div className="flex min-w-0 flex-col gap-0.5 rounded-lg bg-hubee-50 px-3 py-2.5 dark:bg-white/[0.04]">
+      <dt className={cn("text-xs font-medium", textoSecundarioClassName)}>{rotulo}</dt>
+      <dd
+        className={cn(
+          "text-lg font-bold tabular-nums",
+          tom === "positivo" && "text-[#1f7a43] dark:text-[#7fdcab]",
+          tom === "alerta" && "text-hubee-750 dark:text-hubee-300",
+        )}
+      >
+        {valor}
+      </dd>
+      {detalhe && <dd className={cn("text-[11px]", textoSecundarioClassName)}>{detalhe}</dd>}
+    </div>
+  );
+}
+
 export const DespesasLista = forwardRef<HTMLElement, DespesasListaProps>(function DespesasLista(
   {
     className,
@@ -101,12 +247,18 @@ export const DespesasLista = forwardRef<HTMLElement, DespesasListaProps>(functio
     onExcluir,
     onAlternarCotado,
     onAlternarPago,
+    onEditarValores,
   },
   ref,
 ) {
   const visiveis = filtrarDespesas(despesas, aba, filtro, busca);
   const daAba = aba === "todos" ? despesas : despesas.filter((despesa) => despesa.group === aba);
   const pendencias = contarPendencias(daAba);
+  const resumo = resumoDespesas(despesas);
+  const categoriasTotais = totaisPorCategoria(despesas).filter((categoria) => categoria.total > 0);
+  const corDaCategoria = new Map(
+    categoriasTotais.map((categoria, indice) => [categoria.category, CORES_CATEGORIA[Math.min(indice, CORES_CATEGORIA.length - 1)]]),
+  );
   const grupos = GRUPOS_DESPESA.filter(({ id }) => aba === "todos" || aba === id);
   const abas: { id: AbaDespesas; rotulo: string; total: number }[] = [
     { id: "todos", rotulo: "Todas", total: totais.total },
@@ -118,22 +270,23 @@ export const DespesasLista = forwardRef<HTMLElement, DespesasListaProps>(functio
     { id: "sem-cotacao", rotulo: "Sem cotação", quantidade: pendencias.semCotacao },
   ];
   const grupoParaAdicionar: GrupoDespesa = aba === "todos" ? "fixed" : aba;
+  const percentualPago = resumo.total > 0 ? Math.round((resumo.pago / resumo.total) * 100) : 0;
 
   return (
-    <section ref={ref} aria-labelledby="despesas-titulo" className={cn(painelClassName, "scroll-mt-6 flex min-w-0 flex-col gap-4 px-0 md:px-0", className)}>
+    <section ref={ref} aria-labelledby="despesas-titulo" className={cn(painelClassName, "scroll-mt-6 flex min-w-0 flex-col gap-5 px-0 md:px-0", className)}>
       <div className="flex flex-wrap items-center justify-between gap-3 px-5 md:px-6">
         <div>
           <h2 id="despesas-titulo" className="text-lg font-semibold">
             Despesas
           </h2>
           <p className={cn("text-sm", textoSecundarioClassName)}>
-            {totais.itens} itens no orçamento · {totais.cotados} cotados
+            {totais.itens === 1 ? "1 item" : `${totais.itens} itens`} no orçamento · {totais.cotados} cotados
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
           <button type="button" onClick={onSugerir} className={botaoSecundarioClassName}>
             <Sparkles aria-hidden="true" className="size-4" />
-            Sugerir despesas com IA
+            Montar orçamento com IA
           </button>
           <button type="button" onClick={() => onAdicionar(grupoParaAdicionar)} className={botaoPrimarioClassName}>
             <Plus aria-hidden="true" className="size-4" />
@@ -141,6 +294,51 @@ export const DespesasLista = forwardRef<HTMLElement, DespesasListaProps>(functio
           </button>
         </div>
       </div>
+
+      {despesas.length > 0 && (
+        <div className="flex flex-col gap-3 px-5 md:px-6">
+          <dl className="grid grid-cols-2 gap-2 lg:grid-cols-4">
+            <Indicador rotulo="Total orçado" valor={formatarMoeda(resumo.total)} />
+            <Indicador rotulo="Pago" valor={formatarMoeda(resumo.pago)} detalhe={`${percentualPago}% do orçamento`} tom="positivo" />
+            <Indicador rotulo="A pagar" valor={formatarMoeda(resumo.aPagar)} />
+            <Indicador
+              rotulo="A cotar"
+              valor={resumo.semCotacao === 1 ? "1 item" : `${resumo.semCotacao} itens`}
+              detalhe={resumo.semValor > 0 ? `${resumo.semValor} sem valor definido` : undefined}
+              tom={resumo.semCotacao > 0 ? "alerta" : undefined}
+            />
+          </dl>
+
+          {categoriasTotais.length > 0 && resumo.total > 0 && (
+            <div className="flex flex-col gap-2">
+              <div
+                role="img"
+                aria-label={`Divisão do orçamento: ${categoriasTotais
+                  .map((categoria) => `${categoria.category} ${Math.round((categoria.total / resumo.total) * 100)}%`)
+                  .join(", ")}`}
+                className="flex h-2.5 overflow-hidden rounded-full bg-hubee-neutral-50 dark:bg-white/10"
+              >
+                {categoriasTotais.map((categoria) => (
+                  <span
+                    key={categoria.category}
+                    className={cn("h-full border-r-2 border-white last:border-r-0 dark:border-hubee-850", corDaCategoria.get(categoria.category))}
+                    style={{ width: `${(categoria.total / resumo.total) * 100}%` }}
+                  />
+                ))}
+              </div>
+              <ul aria-hidden="true" className="flex flex-wrap gap-x-4 gap-y-1">
+                {categoriasTotais.map((categoria) => (
+                  <li key={categoria.category} className="flex items-center gap-1.5 text-xs">
+                    <span className={cn("size-2.5 rounded-full", corDaCategoria.get(categoria.category))} />
+                    <span className="font-semibold">{categoria.category}</span>
+                    <span className={cn("tabular-nums", textoSecundarioClassName)}>{Math.round((categoria.total / resumo.total) * 100)}%</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+        </div>
+      )}
 
       <div role="tablist" aria-label="Grupo de despesas" className="flex gap-5 overflow-x-auto overflow-y-hidden [scrollbar-width:none] border-b border-hubee-neutral-50 px-5 md:px-6 dark:border-white/10">
         {abas.map(({ id, rotulo, total }) => {
@@ -202,26 +400,16 @@ export const DespesasLista = forwardRef<HTMLElement, DespesasListaProps>(functio
         </label>
       </div>
 
-      <div className={cn("hidden px-6 text-xs text-hubee-neutral-300 md:grid dark:text-hubee-neutral-200", colunas)}>
-        <span>Item</span>
-        <span>Responsável</span>
-        <span className="text-right">Quantidade</span>
-        <span className="text-right">Valor</span>
-        <span className="text-center">Cotação</span>
-        <span className="text-center">Pagamento</span>
-        <span className="sr-only">Ações</span>
-      </div>
-
       {despesas.length === 0 ? (
         <div className="mx-5 flex flex-col items-center gap-3 rounded-lg border border-dashed border-hubee-neutral-200 px-4 py-10 text-center md:mx-6 dark:border-white/20">
           <p className="text-sm font-semibold">O orçamento ainda está vazio.</p>
           <p className={cn("max-w-md text-sm", textoSecundarioClassName)}>
-            A IA sugere as despesas mais comuns para este evento, e você escolhe o que entra.
+            A IA pergunta, tema por tema, o que você vai gastar e anota só o que você disser. Você revisa antes de entrar no orçamento.
           </p>
           <div className="flex flex-wrap justify-center gap-2">
             <button type="button" onClick={onSugerir} className={botaoPrimarioClassName}>
               <Sparkles aria-hidden="true" className="size-4" />
-              Comece com sugestões da IA
+              Montar orçamento com IA
             </button>
             <button type="button" onClick={() => onAdicionar(grupoParaAdicionar)} className={botaoSecundarioClassName}>
               <Plus aria-hidden="true" className="size-4" />
@@ -246,145 +434,124 @@ export const DespesasLista = forwardRef<HTMLElement, DespesasListaProps>(functio
           </button>
         </div>
       ) : (
-        <div className="flex flex-col gap-4">
+        <div className="flex flex-col gap-5 px-5 md:px-6">
           {grupos.map(({ id: grupo, label }) => {
             const categorias = agruparPorCategoria(visiveis, grupo);
             if (categorias.length === 0) return null;
             return (
-              <div key={grupo} className="flex flex-col gap-4">
-                {aba === "todos" && (
-                  <h3 className="px-5 text-xs font-semibold text-hubee-neutral-300 md:px-6 dark:text-hubee-neutral-200">{label}</h3>
-                )}
-                {categorias.map(({ category, despesas: itens, subtotal }) => (
-                  <div key={category} role="group" aria-label={category}>
-                    <div className="flex items-center justify-between gap-3 bg-hubee-50 px-5 py-2 md:px-6 dark:bg-white/[0.03]">
-                      <span className="text-sm">
-                        <span className="font-semibold">{category}</span>
-                        <span className={cn("ml-2 text-xs", textoSecundarioClassName)}>
-                          {itens.length} {itens.length === 1 ? "item" : "itens"}
-                        </span>
-                      </span>
-                      <span className="flex items-center gap-2">
-                        <span className="text-sm font-semibold tabular-nums">{formatarMoeda(subtotal)}</span>
-                        <button
-                          type="button"
-                          onClick={() => onAdicionar(grupo, category)}
-                          aria-label={`Adicionar item em ${category}`}
-                          className="inline-flex size-7 cursor-pointer items-center justify-center rounded-md text-hubee-750 outline-none hover:bg-hubee-100 focus-visible:ring-3 focus-visible:ring-hubee-800 dark:text-hubee-neutral-200 dark:hover:bg-white/10"
-                        >
-                          <Plus aria-hidden="true" className="size-4" />
-                        </button>
-                      </span>
-                    </div>
-                    <ul>
-                      {itens.map((despesa) => {
-                        const foraDoOrcamento = despesa.quantity === 0;
-                        const pago = despesa.paymentStatus === "pago";
-                        const detalhe = [
-                          despesa.supplierName ?? "Sem fornecedor",
-                          foraDoOrcamento ? `fora do orçamento · cotação de ${formatarMoeda(despesa.unitPrice)}` : null,
-                          despesa.notes,
-                        ]
-                          .filter(Boolean)
-                          .join(" · ");
-                        return (
-                          <li
-                            key={despesa.id}
-                            className={cn(
-                              "grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2 border-b border-hubee-neutral-50/70 px-5 py-3 transition-colors last:border-b-0 hover:bg-hubee-50/60 md:px-6 dark:border-white/5 dark:hover:bg-white/5",
-                              colunas,
-                            )}
+              <div key={grupo} className="flex flex-col gap-3">
+                {aba === "todos" && <h3 className={cn("text-xs font-semibold tracking-wide uppercase", textoSecundarioClassName)}>{label}</h3>}
+                <div className="flex flex-col gap-3 xl:block xl:columns-2 xl:gap-3 xl:[&>article]:mb-3 xl:[&>article]:break-inside-avoid">
+                  {categorias.map(({ category, despesas: itens, subtotal }) => {
+                    const percentual = resumo.total > 0 ? Math.round((subtotal / resumo.total) * 100) : 0;
+                    return (
+                      <article key={category} aria-label={category} className="flex min-w-0 flex-col overflow-hidden rounded-xl border border-hubee-neutral-50 dark:border-white/10">
+                        <header className="flex items-center gap-3 border-b border-hubee-neutral-50 bg-hubee-50/70 px-4 py-3 dark:border-white/10 dark:bg-white/[0.03]">
+                          <span aria-hidden="true" className={cn("size-3 shrink-0 rounded-full", corDaCategoria.get(category) ?? "bg-hubee-neutral-200")} />
+                          <div className="min-w-0 flex-1">
+                            <h4 className="truncate text-sm font-semibold">{category}</h4>
+                            <p className={cn("text-xs", textoSecundarioClassName)}>
+                              {itens.length === 1 ? "1 item" : `${itens.length} itens`} · {percentual}% do orçamento
+                            </p>
+                          </div>
+                          <span className="text-base font-bold tabular-nums">{formatarMoeda(subtotal)}</span>
+                          <button
+                            type="button"
+                            onClick={() => onAdicionar(grupo, category)}
+                            aria-label={`Adicionar item em ${category}`}
+                            className="inline-flex size-8 cursor-pointer items-center justify-center rounded-md text-hubee-750 outline-none hover:bg-hubee-100 focus-visible:ring-3 focus-visible:ring-hubee-800 dark:text-hubee-neutral-200 dark:hover:bg-white/10"
                           >
-                            <div className="min-w-0">
-                              <button
-                                type="button"
-                                onClick={() => onEditar(despesa)}
-                                className={cn(
-                                  "max-w-full cursor-pointer truncate rounded-sm text-left text-sm font-semibold outline-none hover:underline focus-visible:ring-3 focus-visible:ring-hubee-800",
-                                  foraDoOrcamento && "text-hubee-neutral-300 dark:text-hubee-neutral-200",
-                                )}
-                              >
-                                {despesa.description}
-                              </button>
-                              <p className={cn("truncate text-xs", textoSecundarioClassName)}>
-                                {detalhe}
-                                <span className="md:hidden">{despesa.responsible ? ` · ${despesa.responsible}` : ""}</span>
-                              </p>
-                            </div>
-                            <span className={cn("hidden truncate text-sm md:block", !despesa.responsible && textoSecundarioClassName)}>
-                              {despesa.responsible ?? "—"}
-                            </span>
-                            <span className={cn("hidden text-right text-sm tabular-nums md:block", textoSecundarioClassName)}>
-                              {formatarNumero(despesa.quantity)} × {formatarMoeda(despesa.unitPrice)}
-                            </span>
-                            <span
-                              className={cn(
-                                "text-right text-sm font-semibold tabular-nums",
-                                foraDoOrcamento && "font-normal text-hubee-neutral-300 dark:text-hubee-neutral-200",
-                              )}
-                            >
-                              {formatarMoeda(despesa.amount)}
-                              <span className={cn("block text-xs font-normal md:hidden", textoSecundarioClassName)}>
-                                {formatarNumero(despesa.quantity)} × {formatarMoeda(despesa.unitPrice)}
-                              </span>
-                            </span>
-                            <span className="col-span-2 flex items-center gap-2 md:contents">
-                              <span className="md:flex md:justify-center">
-                                <Toggle
-                                  ativo={despesa.quoted}
-                                  rotuloAtivo="Cotado"
-                                  rotuloInativo="Cotar"
-                                  tomInativo="neutro"
-                                  descricao={`${despesa.description}: ${despesa.quoted ? "cotado" : "marcar como cotado"}`}
-                                  onClick={() => onAlternarCotado(despesa.id, !despesa.quoted)}
-                                />
-                              </span>
-                              <span className="md:flex md:justify-center">
-                                {foraDoOrcamento ? (
-                                  <span className={cn("text-sm", textoSecundarioClassName)}>—</span>
-                                ) : (
-                                  <Toggle
-                                    ativo={pago}
-                                    rotuloAtivo="Pago"
-                                    rotuloInativo="A pagar"
-                                    tomInativo="pendente"
-                                    descricao={`${despesa.description}: ${pago ? "pago" : "marcar como pago"}`}
-                                    onClick={() => onAlternarPago(despesa.id, !pago)}
-                                  />
-                                )}
-                              </span>
-                              <span className="ml-auto md:ml-0 md:flex md:justify-end">
-                                <DropdownMenu>
-                                  <DropdownMenuTrigger asChild>
-                                    <Button
+                            <Plus aria-hidden="true" className="size-4" />
+                          </button>
+                        </header>
+                        <ul className="divide-y divide-hubee-neutral-50 dark:divide-white/5">
+                          {itens.map((despesa) => {
+                            const foraDoOrcamento = despesa.quantity === 0;
+                            const pago = despesa.paymentStatus === "pago";
+                            const detalhe = [despesa.supplierName, despesa.responsible ? `resp. ${despesa.responsible}` : null, despesa.notes]
+                              .filter(Boolean)
+                              .join(" · ");
+                            return (
+                              <li key={despesa.id} className="flex flex-col gap-2 px-4 py-3 transition-colors hover:bg-hubee-50/50 dark:hover:bg-white/[0.03]">
+                                <div className="flex items-start gap-3">
+                                  <div className="min-w-0 flex-1">
+                                    <button
                                       type="button"
-                                      variant="ghost"
-                                      size="icon-sm"
-                                      aria-label={`Mais ações para ${despesa.description}`}
-                                      className="cursor-pointer text-hubee-neutral-300 hover:text-hubee-800 dark:text-hubee-neutral-200"
+                                      onClick={() => onEditar(despesa)}
+                                      className={cn(
+                                        "max-w-full cursor-pointer truncate rounded-sm text-left text-sm font-semibold outline-none hover:underline focus-visible:ring-3 focus-visible:ring-hubee-800",
+                                        foraDoOrcamento && "text-hubee-neutral-300 dark:text-hubee-neutral-200",
+                                      )}
                                     >
-                                      <MoreHorizontal aria-hidden="true" className="size-4" />
-                                    </Button>
-                                  </DropdownMenuTrigger>
-                                  <DropdownMenuContent align="end" className="min-w-40">
-                                    <DropdownMenuItem onSelect={() => onEditar(despesa)}>
-                                      <Pencil aria-hidden="true" />
-                                      Editar
-                                    </DropdownMenuItem>
-                                    <DropdownMenuItem variant="destructive" onSelect={() => onExcluir(despesa)}>
-                                      <Trash2 aria-hidden="true" />
-                                      Excluir
-                                    </DropdownMenuItem>
-                                  </DropdownMenuContent>
-                                </DropdownMenu>
-                              </span>
-                            </span>
-                          </li>
-                        );
-                      })}
-                    </ul>
-                  </div>
-                ))}
+                                      {despesa.description}
+                                    </button>
+                                    {(detalhe || foraDoOrcamento) && (
+                                      <p className={cn("truncate text-xs", textoSecundarioClassName)}>{foraDoOrcamento ? "Fora do orçamento" : detalhe}</p>
+                                    )}
+                                  </div>
+                                  <span
+                                    className={cn(
+                                      "shrink-0 text-sm font-bold tabular-nums",
+                                      foraDoOrcamento && "font-normal text-hubee-neutral-300 dark:text-hubee-neutral-200",
+                                    )}
+                                  >
+                                    {formatarMoeda(despesa.amount)}
+                                  </span>
+                                </div>
+                                <div className="flex flex-wrap items-center gap-2">
+                                  <ValorEditavel despesa={despesa} onSalvar={(valores) => onEditarValores(despesa.id, valores)} />
+                                  <span className="ml-auto flex items-center gap-1.5">
+                                    <Toggle
+                                      ativo={despesa.quoted}
+                                      rotuloAtivo="Cotado"
+                                      rotuloInativo="Cotar"
+                                      tomInativo="neutro"
+                                      descricao={`${despesa.description}: ${despesa.quoted ? "cotado" : "marcar como cotado"}`}
+                                      onClick={() => onAlternarCotado(despesa.id, !despesa.quoted)}
+                                    />
+                                    {!foraDoOrcamento && (
+                                      <Toggle
+                                        ativo={pago}
+                                        rotuloAtivo="Pago"
+                                        rotuloInativo="A pagar"
+                                        tomInativo="pendente"
+                                        descricao={`${despesa.description}: ${pago ? "pago" : "marcar como pago"}`}
+                                        onClick={() => onAlternarPago(despesa.id, !pago)}
+                                      />
+                                    )}
+                                    <DropdownMenu>
+                                      <DropdownMenuTrigger asChild>
+                                        <Button
+                                          type="button"
+                                          variant="ghost"
+                                          size="icon-sm"
+                                          aria-label={`Mais ações para ${despesa.description}`}
+                                          className="cursor-pointer text-hubee-neutral-300 hover:text-hubee-800 dark:text-hubee-neutral-200"
+                                        >
+                                          <MoreHorizontal aria-hidden="true" className="size-4" />
+                                        </Button>
+                                      </DropdownMenuTrigger>
+                                      <DropdownMenuContent align="end" className="min-w-40">
+                                        <DropdownMenuItem onSelect={() => onEditar(despesa)}>
+                                          <Pencil aria-hidden="true" />
+                                          Editar detalhes
+                                        </DropdownMenuItem>
+                                        <DropdownMenuItem variant="destructive" onSelect={() => onExcluir(despesa)}>
+                                          <Trash2 aria-hidden="true" />
+                                          Excluir
+                                        </DropdownMenuItem>
+                                      </DropdownMenuContent>
+                                    </DropdownMenu>
+                                  </span>
+                                </div>
+                              </li>
+                            );
+                          })}
+                        </ul>
+                      </article>
+                    );
+                  })}
+                </div>
               </div>
             );
           })}

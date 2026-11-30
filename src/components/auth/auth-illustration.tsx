@@ -1,5 +1,10 @@
+"use client";
+
+import { useRef } from "react";
+import Image from "next/image";
 import { cn } from "@/lib/utils";
 import { Honeycomb, type HoneycombCell } from "@/components/ui/honeycomb";
+import { useFlyingBee } from "@/components/home/hero-section";
 
 const singleCell: readonly HoneycombCell[] = [[0, 0]];
 
@@ -20,12 +25,20 @@ const mobileCells = [
   { left: "35%", top: "50%", width: "40%", className: outlinedCell },
 ];
 
+const desktopHive = "absolute top-0 left-[11.3%] w-[92.4%] -translate-y-[14.3%]";
+
 export function AuthIllustration({ className }: { className?: string }) {
+  const sectionRef = useRef<HTMLDivElement>(null);
+  const beeRef = useRef<HTMLDivElement>(null);
+  const perchRef = useRef<HTMLSpanElement>(null);
+  useFlyingBee(sectionRef, beeRef, perchRef);
+
   return (
     <div
+      ref={sectionRef}
       aria-hidden="true"
       className={cn(
-        "pointer-events-none absolute inset-x-0 bottom-0 z-0 h-50 overflow-hidden lg:inset-y-0 lg:left-auto lg:right-0 lg:h-full lg:w-[37%]",
+        "pointer-events-none absolute inset-x-0 bottom-0 z-0 h-50 overflow-hidden lg:pointer-events-auto lg:inset-y-0 lg:left-auto lg:right-0 lg:h-full lg:w-[37%]",
         className,
       )}
     >
@@ -39,10 +52,32 @@ export function AuthIllustration({ className }: { className?: string }) {
           />
         ))}
       </div>
-      <Honeycomb
-        cells={desktopCells}
-        className="absolute top-0 left-[11.3%] hidden h-auto w-[92.4%] -translate-y-[14.3%] fill-hubee-750/70 stroke-hubee-700 stroke-2 lg:block dark:fill-hubee-400/10 dark:stroke-hubee-400/40"
-      />
+      <div className={cn(desktopHive, "hidden lg:block")}>
+        <Honeycomb
+          cells={desktopCells}
+          className="block h-auto w-full fill-hubee-750/70 stroke-hubee-700 stroke-2 dark:fill-hubee-400/10 dark:stroke-hubee-400/40"
+        />
+        <span ref={perchRef} className="absolute top-[44.5%] left-[38.6%] size-0" />
+      </div>
+      <div className="hero-hive-glow absolute inset-0 hidden lg:block">
+        <Honeycomb
+          cells={desktopCells}
+          className={cn(desktopHive, "h-auto fill-hubee-400/15 stroke-hubee-500 stroke-2 dark:stroke-hubee-400/60")}
+        />
+      </div>
+      <div
+        ref={beeRef}
+        className="pointer-events-none absolute top-0 left-0 z-10 -mt-9 -ml-9 hidden size-[72px] will-change-transform lg:block"
+      >
+        <Image
+          src="/logo/logo-icon/LogoMono_yellow.svg"
+          alt=""
+          width={72}
+          height={72}
+          className="hero-bee size-full object-contain"
+          priority
+        />
+      </div>
     </div>
   );
 }

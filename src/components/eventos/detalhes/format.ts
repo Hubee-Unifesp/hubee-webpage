@@ -15,13 +15,58 @@ const dateFormatter = new Intl.DateTimeFormat("pt-BR", {
 
 const capitalize = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 
-/** "21 nov 2026 • Sábado • 20h" (ou "20h30" quando há minutos). */
-export function formatEventDateTime(iso: string): string {
+function dateParts(iso: string) {
   const parts = Object.fromEntries(
     dateFormatter.formatToParts(new Date(iso)).map(({ type, value }) => [type, value.replace(".", "")]),
   );
-  const time = parts.minute === "00" ? `${parts.hour}h` : `${parts.hour}h${parts.minute}`;
-  return `${parts.day} ${parts.month} ${parts.year} • ${capitalize(parts.weekday)} • ${time}`;
+  return {
+    date: `${parts.day} ${parts.month} ${parts.year}`,
+    weekday: capitalize(parts.weekday),
+    time: parts.minute === "00" ? `${parts.hour}h` : `${parts.hour}h${parts.minute}`,
+    hour: Number(parts.hour),
+  };
+}
+
+/** "21 nov 2026 • Sábado • 20h" (ou "20h30" quando há minutos). */
+export function formatEventDateTime(iso: string): string {
+  const { date, weekday, time } = dateParts(iso);
+  return `${date} • ${weekday} • ${time}`;
+}
+
+const OVERNIGHT_MS = 12 * 60 * 60 * 1000;
+
+export function formatEventDateRange(startIso: string, endIso: string): string {
+  const start = dateParts(startIso);
+  const end = dateParts(endIso);
+  const duration = new Date(endIso).getTime() - new Date(startIso).getTime();
+
+  if (start.date === end.date || (duration > 0 && duration <= OVERNIGHT_MS)) {
+    return `${start.date} • ${start.weekday} • ${start.time} às ${end.time}`;
+  }
+  return `${start.date} • ${start.weekday} • ${start.time} até ${end.date} • ${end.weekday} • ${end.time}`;
+}
+
+export function countEventDays(startIso: string, endIso: string): number {
+  const duration = new Date(endIso).getTime() - new Date(startIso).getTime();
+  if (duration <= OVERNIGHT_MS) return 1;
+  const start = new Date(`${toLocalDay(startIso)}T00:00:00Z`).getTime();
+  const end = new Date(`${toLocalDay(endIso)}T00:00:00Z`).getTime();
+  return Math.round((end - start) / (24 * 60 * 60 * 1000)) + 1;
+}
+
+const dayFormatter = new Intl.DateTimeFormat("en-CA", {
+  timeZone: TIME_ZONE,
+  year: "numeric",
+  month: "2-digit",
+  day: "2-digit",
+});
+
+function toLocalDay(iso: string): string {
+  return dayFormatter.format(new Date(iso));
+}
+
+export function startHour(iso: string): number {
+  return dateParts(iso).hour;
 }
 
 /** "05404005" → "05404-005". */

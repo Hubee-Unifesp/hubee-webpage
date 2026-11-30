@@ -197,6 +197,27 @@ export function totaisPorCategoria(despesas: readonly DespesaPlanejamento[]): To
   return [...mapa.values()].sort((a, b) => b.total - a.total || a.category.localeCompare(b.category));
 }
 
+export interface ResumoDespesas {
+  total: number;
+  pago: number;
+  aPagar: number;
+  semCotacao: number;
+  semValor: number;
+}
+
+export function resumoDespesas(despesas: readonly DespesaPlanejamento[]): ResumoDespesas {
+  const ativas = despesas.filter((despesa) => despesa.paymentStatus !== "cancelado");
+  const total = arredondar(ativas.reduce((soma, despesa) => soma + despesa.amount, 0));
+  const pago = arredondar(ativas.filter((despesa) => despesa.paymentStatus === "pago").reduce((soma, despesa) => soma + despesa.amount, 0));
+  return {
+    total,
+    pago,
+    aPagar: arredondar(total - pago),
+    semCotacao: ativas.filter((despesa) => !despesa.quoted).length,
+    semValor: ativas.filter((despesa) => despesa.amount === 0 && despesa.quantity > 0).length,
+  };
+}
+
 export interface SegmentoLote {
   lote: LotePlanejamento;
   inicio: number;

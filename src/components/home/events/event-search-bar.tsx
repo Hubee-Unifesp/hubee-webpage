@@ -94,6 +94,8 @@ interface EventSearchBarProps {
   isFiltersOpen: boolean;
   onFiltersOpenChange: (open: boolean) => void;
   onClearAll: () => void;
+  cities: readonly string[];
+  categories: readonly EventCategory[];
 }
 
 export function EventSearchBar({
@@ -104,6 +106,8 @@ export function EventSearchBar({
   isFiltersOpen,
   onFiltersOpenChange,
   onClearAll,
+  cities,
+  categories,
 }: EventSearchBarProps) {
   const activeModalFilters = hasActiveModalFilters(filters);
 
@@ -133,9 +137,9 @@ export function EventSearchBar({
       <form
         role="search"
         onSubmit={(event) => event.preventDefault()}
-        className="mt-6 flex w-full max-w-lg items-center gap-2.5"
+        className="mt-6 flex w-full max-w-lg flex-wrap items-center justify-center gap-2.5"
       >
-        <div className="relative flex-1">
+        <div className="relative min-w-[170px] flex-1">
           <Search
             aria-hidden="true"
             className="pointer-events-none absolute top-1/2 left-4 size-4 -translate-y-1/2 text-hubee-750 dark:text-hubee-400"
@@ -187,6 +191,8 @@ export function EventSearchBar({
         onOpenChange={onFiltersOpenChange}
         filters={filters}
         onFiltersChange={onFiltersChange}
+        cities={cities}
+        categories={categories}
       />
     </>
   );

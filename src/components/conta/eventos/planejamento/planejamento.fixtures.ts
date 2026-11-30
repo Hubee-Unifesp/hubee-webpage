@@ -30,8 +30,10 @@ export const EVENTO_MOCK: EventoPlanejamento = {
   name: "Codeniver",
   startDate: "2026-12-12T14:00:00-03:00",
   endDate: "2026-12-12T22:00:00-03:00",
+  salesStartDate: null,
   venueName: "Brasão Eventos",
   expectedAudience: 300,
+  status: "draft",
 };
 
 export const LOTES_MOCK: readonly LotePlanejamento[] = [

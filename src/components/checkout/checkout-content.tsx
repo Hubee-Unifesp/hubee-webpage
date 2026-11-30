@@ -18,6 +18,9 @@ import {
   processPayment,
   type PedidoCriado,
 } from "@/lib/api/orders";
+import { mapMessagesToFields, parseApiError } from "@/lib/api/errors";
+import { updateMe } from "@/lib/api/users";
+import { withRedirect } from "@/lib/auth/redirect";
 import { paraItensDoPedido } from "@/lib/carrinho";
 import {
   checkoutSchema,
@@ -33,6 +36,7 @@ import { CheckoutSkeleton } from "./checkout-skeleton";
 import { CheckoutSuccessView } from "./checkout-success-view";
 import {
   PIX_EXPIRATION_SECONDS,
+  dadosDoPerfilParaSalvar,
   gerarPixSimulado,
   numeroDoPedido,
   toApiPaymentMethod,
@@ -43,6 +47,12 @@ import {
   type PedidoAguardandoPix,
 } from "./checkout.data";
 import { PaymentMethodSelector } from "./payment-method-selector";
+
+const CAMPOS_DO_PERFIL = {
+  cpf: /cpf/i,
+  phone: /telefone/i,
+  birthDate: /nascimento|data/i,
+};
 
 /**
  * Checkout ligado à API. `POST /orders` cria o pedido com os lotes do carrinho (e confere o
@@ -56,7 +66,7 @@ import { PaymentMethodSelector } from "./payment-method-selector";
 export function CheckoutContent() {
   const router = useRouter();
   const toast = useToast();
-  const { user } = useAuth();
+  const { user, updateUserState } = useAuth();
   const { itens, carregado, limpar } = useCart();
   const [isProcessing, setIsProcessing] = useState(false);
   const [compra, setCompra] = useState<CompraConcluida | null>(null);
@@ -66,12 +76,14 @@ export function CheckoutContent() {
 
   const accountPhone = user?.phone ? formatPhone(user.phone) : "";
   const accountCpf = user?.cpf ? formatCpf(user.cpf) : "";
+  const pedirNascimento = Boolean(user && !user.birthDate);
 
   const {
     control,
     register,
     handleSubmit,
     setValue,
+    setError,
     clearErrors,
     formState: { errors },
   } = useForm<CheckoutFormInputs>({
@@ -85,6 +97,8 @@ export function CheckoutContent() {
       email: user?.email ?? "",
       cpf: accountCpf,
       phone: accountPhone,
+      requireBirthDate: pedirNascimento,
+      birthDate: "",
       paymentMethod: "pix",
       cardNumber: "",
       cardHolder: "",
@@ -97,6 +111,14 @@ export function CheckoutContent() {
   const useAccountData = useWatch({ control, name: "useAccountData" });
   const paymentMethod = useWatch({ control, name: "paymentMethod" });
   const acceptTerms = useWatch({ control, name: "acceptTerms" });
+
+  useEffect(() => {
+    setValue("requireBirthDate", pedirNascimento);
+  }, [pedirNascimento, setValue]);
+
+  useEffect(() => {
+    if (user?.cpf) setValue("cpf", formatCpf(user.cpf));
+  }, [user?.cpf, setValue]);
 
   useEffect(() => {
     if (!user || !useAccountData) return;
@@ -159,14 +181,47 @@ export function CheckoutContent() {
     setPixSecondsRemaining(PIX_EXPIRATION_SECONDS);
   }
 
+  async function salvarPerfil(data: CheckoutFormInputs): Promise<boolean> {
+    if (!user) return true;
+    const payload = dadosDoPerfilParaSalvar(user, data);
+    if (!payload) return true;
+
+    try {
+      updateUserState(await updateMe(payload));
+      return true;
+    } catch (error) {
+      const { status, messages } = parseApiError(error);
+      if (status === 409) {
+        setError("cpf", { type: "server", message: "Este CPF já está em uso em outra conta." }, { shouldFocus: true });
+        return false;
+      }
+      if (status === 400) {
+        const { fields, rest } = mapMessagesToFields(messages, CAMPOS_DO_PERFIL);
+        const campos = Object.entries(fields) as [keyof typeof CAMPOS_DO_PERFIL, string][];
+        campos.forEach(([campo, message], index) =>
+          setError(campo, { type: "server", message }, { shouldFocus: index === 0 }),
+        );
+        if (campos.length > 0 && rest.length === 0) return false;
+      }
+      toast.error("Não foi possível salvar seus dados. Confira CPF, telefone e data de nascimento.");
+      return false;
+    }
+  }
+
   async function onSubmit(data: CheckoutFormInputs) {
+    setIsProcessing(true);
+    const perfilSalvo = await salvarPerfil(data);
+    if (!perfilSalvo) {
+      setIsProcessing(false);
+      return;
+    }
+
     setBuyer({
       fullName: data.fullName.trim(),
       email: data.email.trim(),
       cpf: data.cpf,
       paymentMethod: data.paymentMethod,
     });
-    setIsProcessing(true);
 
     try {
       const pedido = await createOrder(paraItensDoPedido(itens));
@@ -256,7 +311,7 @@ export function CheckoutContent() {
     toast.error(error.message);
 
     if (error.tipo === "perfil-incompleto") {
-      router.push("/conta/completar-perfil");
+      router.push(withRedirect("/conta/completar-perfil", "/checkout"));
       return;
     }
 
@@ -322,6 +377,8 @@ export function CheckoutContent() {
             useAccountData={useAccountData}
             onToggleAccountData={handleToggleAccountData}
             disabled={isProcessing}
+            cpfDaConta={Boolean(user?.cpf)}
+            pedirNascimento={pedirNascimento}
           />
 
           <PaymentMethodSelector

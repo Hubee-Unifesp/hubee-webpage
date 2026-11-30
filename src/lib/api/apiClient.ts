@@ -1,4 +1,5 @@
 import axios from 'axios';
+import { withRedirect } from '../auth/redirect';
 import { clearSession, getToken } from '../session';
 import { DEFAULT_TIMEOUT_MS, markApiAwake, resolveTimeout } from './api-status';
 
@@ -49,8 +50,8 @@ apiClient.interceptors.response.use(
       const currentPath = window.location.pathname;
 
       if (!currentPath.startsWith('/login') && !currentPath.startsWith('/cadastro')) {
-        // eslint-disable-next-line @next/next/no-location-assign-relative-destination
-        window.location.href = "/login";
+        const destination = `${currentPath}${window.location.search}`;
+        window.location.href = withRedirect("/login", destination);
       }
     }
     return Promise.reject(error);

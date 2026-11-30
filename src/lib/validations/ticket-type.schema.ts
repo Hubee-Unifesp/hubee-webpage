@@ -3,6 +3,7 @@ import type { LotePayload, ModalidadeLote } from "@/types/lote-ingresso";
 
 /** Limite da coluna `batch` da tabela `ticket_types` da hubee-api. */
 export const TICKET_TYPE_BATCH_MAX_LENGTH = 100;
+export const TICKET_TYPE_DESCRIPTION_MAX_LENGTH = 500;
 /** `numeric(12, 2)` na API: 10 dígitos inteiros e 2 decimais. */
 export const TICKET_TYPE_PRICE_MAX = 9_999_999_999.99;
 /** `integer` do Postgres. */
@@ -51,6 +52,12 @@ export function buildTicketTypeSchema(vendidos = 0) {
           error: `O nome deve ter no máximo ${TICKET_TYPE_BATCH_MAX_LENGTH} caracteres.`,
         }),
       modality: z.enum(TICKET_TYPE_MODALITIES, { error: "Selecione a modalidade do ingresso." }),
+      description: z
+        .string()
+        .trim()
+        .max(TICKET_TYPE_DESCRIPTION_MAX_LENGTH, {
+          error: `A descrição deve ter no máximo ${TICKET_TYPE_DESCRIPTION_MAX_LENGTH} caracteres.`,
+        }),
       price: z
         .string()
         .trim()
@@ -120,6 +127,7 @@ export type TicketTypeFormValues = z.output<TicketTypeSchema>;
 export const emptyTicketTypeForm: TicketTypeFormInputs = {
   batch: "",
   modality: "inteira",
+  description: "",
   price: "",
   quantity: "",
   salesStartDate: "",
@@ -131,6 +139,7 @@ export function toLotePayload(values: TicketTypeFormValues): LotePayload {
   return {
     batch: values.batch,
     modality: values.modality,
+    description: values.description || null,
     price: values.price,
     quantity: values.quantity,
     salesStartDate: values.salesStartDate ? new Date(values.salesStartDate).toISOString() : null,
