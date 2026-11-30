@@ -115,10 +115,17 @@ describe("numeroDoPedido", () => {
 });
 
 describe("dadosDoPerfilParaSalvar", () => {
-  const dados = { cpf: "529.982.247-25", phone: "(11) 98888-7777", birthDate: "1998-05-15" };
+  const dados = {
+    useAccountData: true,
+    requireProfileCpf: true,
+    profileCpf: "529.982.247-25",
+    requireBirthDate: true,
+    birthDate: "1998-05-15",
+    phone: "(11) 98888-7777",
+  };
 
   it("salva CPF, telefone e nascimento que a conta ainda não tem, só com dígitos", () => {
-    expect(dadosDoPerfilParaSalvar({ cpf: null, phone: null, birthDate: null }, dados)).toEqual({
+    expect(dadosDoPerfilParaSalvar({ phone: null }, dados)).toEqual({
       cpf: "52998224725",
       phone: "11988887777",
       birthDate: "1998-05-15",
@@ -126,9 +133,18 @@ describe("dadosDoPerfilParaSalvar", () => {
   });
 
   it("não reenvia CPF nem nascimento já salvos e só manda o telefone quando ele mudou", () => {
-    const conta = { cpf: "52998224725", phone: "11988887777", birthDate: "1998-05-15" };
+    const completo = { ...dados, requireProfileCpf: false, requireBirthDate: false };
 
-    expect(dadosDoPerfilParaSalvar(conta, dados)).toBeNull();
-    expect(dadosDoPerfilParaSalvar(conta, { ...dados, phone: "(21) 3333-4444" })).toEqual({ phone: "2133334444" });
+    expect(dadosDoPerfilParaSalvar({ phone: "11988887777" }, completo)).toBeNull();
+    expect(dadosDoPerfilParaSalvar({ phone: "11988887777" }, { ...completo, phone: "(21) 3333-4444" })).toEqual({
+      phone: "2133334444",
+    });
+  });
+
+  it("comprando para outra pessoa, salva só o perfil e não o telefone do comprador", () => {
+    expect(dadosDoPerfilParaSalvar({ phone: null }, { ...dados, useAccountData: false })).toEqual({
+      cpf: "52998224725",
+      birthDate: "1998-05-15",
+    });
   });
 });

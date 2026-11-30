@@ -128,6 +128,12 @@ export interface ApiTicketType {
   soldOut?: boolean;
   modality?: string;
   description?: string | null;
+  /** Calculado pela API: só a categoria com saldo do lote da vez vende. */
+  onSale?: boolean;
+  batchName?: string;
+  batchState?: BatchSaleState;
+  salesStartDate?: string | null;
+  salesEndDate?: string | null;
 }
 
 /** Contrato retornado por `GET /events/summary` (`EventSummaryResponseDto`). */
@@ -210,6 +216,12 @@ export const TICKET_MODALITIES = ["inteira", "meia", "estudante", "vip", "cortes
 
 export type TicketModality = (typeof TICKET_MODALITIES)[number];
 
+/** `upcoming`: ainda não abriu, pela data de início ou porque o lote anterior da fila não acabou. */
+export type TicketSaleStatus = "on-sale" | "upcoming" | "closed" | "sold-out";
+
+/** Situação do lote na fila de vendas, calculada pela API. */
+export type BatchSaleState = "on_sale" | "scheduled" | "waiting" | "sold_out" | "expired" | "closed";
+
 export interface EventTicketType {
   id: string;
   batch: string;
@@ -217,8 +229,13 @@ export interface EventTicketType {
   modality: TicketModality;
   description: string | null;
   soldOut: boolean;
+  saleStatus: TicketSaleStatus;
+  salesStartDate: string | null;
   /** Saldo real informado pela API; `null` quando a API não o envia. */
   available: number | null;
+  /** Lote a que a categoria pertence; `null` quando a API não informa. */
+  batchName: string | null;
+  batchState: BatchSaleState | null;
 }
 
 /** Modelo da página de detalhes: `GET /events/:id` com local, organização e lotes resolvidos. */

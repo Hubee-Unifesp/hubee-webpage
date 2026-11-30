@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useRef, useState } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ChevronRight, RotateCw } from "lucide-react";
@@ -23,7 +23,8 @@ import { formatarNumero, type FiltroDespesas } from "./planejamento.data";
 import { PontoEquilibrio } from "./ponto-equilibrio";
 import { EntrevistaOrcamentoPainel } from "./entrevista-orcamento-painel";
 import { VendasPlanejamento } from "./vendas-planejamento";
-import { LotesIngressosPanel } from "../lotes/lotes-ingressos-panel";
+import { contextoDatasLote } from "../lotes/lote-datas";
+import { LotesIngressosPanel, versaoDosLotes } from "../lotes/lotes-ingressos-panel";
 
 type VisaoPlanejamento = "orcamento" | "cronograma";
 
@@ -134,6 +135,10 @@ export function PlanejamentoEvento({ eventoId }: PlanejamentoEventoProps) {
   const toast = useToast();
   const planejamento = usePlanejamentoEvento(eventoId);
   const analise = useAnalisePlanejamento(eventoId);
+  const { recarregarLotes } = planejamento;
+  const recarregarLotesDoResumo = useCallback(() => {
+    void recarregarLotes().catch(() => undefined);
+  }, [recarregarLotes]);
   const { dados, totais } = planejamento;
   const router = useRouter();
   const listaRef = useRef<HTMLElement>(null);
@@ -178,6 +183,7 @@ export function PlanejamentoEvento({ eventoId }: PlanejamentoEventoProps) {
 
   const { evento } = dados;
   const lotesSomenteLeitura = evento.status === "cancelled";
+  const contextoDatas = contextoDatasLote(evento, dados.lotesVenda);
 
   function abrirCriacao(grupo: GrupoDespesa, categoria?: string) {
     setEmEdicao(null);
@@ -320,6 +326,7 @@ export function PlanejamentoEvento({ eventoId }: PlanejamentoEventoProps) {
                 itensDespesa={totais.itens}
                 publicoEsperado={evento.expectedAudience}
                 onCriarLote={lotesSomenteLeitura ? undefined : planejamento.criarLote}
+                contextoDatas={contextoDatas}
               />
               <div className="min-w-0 lg:col-span-2">
                 <PontoEquilibrio
@@ -337,11 +344,10 @@ export function PlanejamentoEvento({ eventoId }: PlanejamentoEventoProps) {
               <DestinoDinheiro despesas={despesas} totais={totais} onFiltrar={filtrarPendencias} />
               <div className="min-w-0 lg:col-span-3">
                 <LotesIngressosPanel
-                  lotes={dados.lotesVenda}
+                  eventoId={eventoId}
+                  versao={versaoDosLotes(dados.lotesVenda)}
                   somenteLeitura={lotesSomenteLeitura}
-                  onCriar={planejamento.criarLote}
-                  onEditar={planejamento.editarLote}
-                  onExcluir={planejamento.excluirLote}
+                  onCategoriasChange={recarregarLotesDoResumo}
                 />
               </div>
               <AnalisePlanejamento

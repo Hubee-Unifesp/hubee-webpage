@@ -15,6 +15,8 @@ const validPixBase: CheckoutFormInputs = {
   email: "gustavo@unifesp.br",
   cpf: "529.982.247-25",
   phone: "(11) 99999-9999",
+  requireProfileCpf: false,
+  profileCpf: "",
   requireBirthDate: false,
   birthDate: "",
   paymentMethod: "pix",
@@ -65,6 +67,18 @@ describe("checkoutSchema", () => {
     expect(issue("2099-01-01")).toBe("A data de nascimento não pode estar no futuro.");
     expect(issue("1998-05-15")).toBeNull();
     expect(checkoutSchema.safeParse({ ...validPixBase, requireBirthDate: false, birthDate: "" }).success).toBe(true);
+  });
+
+  it("exige o CPF do perfil só quando a conta não tem", () => {
+    const issue = (profileCpf: string) => {
+      const result = checkoutSchema.safeParse({ ...validPixBase, requireProfileCpf: true, profileCpf });
+      return result.success ? null : result.error.issues.find((item) => item.path[0] === "profileCpf")?.message;
+    };
+
+    expect(issue("")).toBe("Informe um CPF válido com 11 dígitos.");
+    expect(issue("123.456.789-01")).toBe("CPF inválido.");
+    expect(issue("529.982.247-25")).toBeNull();
+    expect(checkoutSchema.safeParse({ ...validPixBase, profileCpf: "" }).success).toBe(true);
   });
 
   it("valida campos do cartao quando paymentMethod e card", () => {

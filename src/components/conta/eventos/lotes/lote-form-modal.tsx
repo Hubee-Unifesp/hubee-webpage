@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useMemo } from "react";
+import { useEffect, useId, useMemo, useState } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Controller, useForm, useWatch } from "react-hook-form";
 import { Loader2 } from "lucide-react";
@@ -30,6 +30,15 @@ import {
   labelClassName,
   selectClassName,
 } from "../editor/estilos";
+import {
+  ajustarFimAoInicio,
+  atalhosFimVendas,
+  atalhosInicioVendas,
+  descreverDuracao,
+  limiteFimVendas,
+  type AtalhoData,
+  type ContextoDatasLote,
+} from "./lote-datas";
 import { getVendidos, MODALIDADES_OPCOES } from "./lotes.data";
 import { getApiErrorMessage } from "@/lib/api/errors";
 
@@ -42,6 +51,40 @@ interface LoteFormModalProps {
   sugestao?: LoteSugerido | null;
   /** Deve resolver depois de salvar. Se rejeitar, o modal continua aberto e mostra o erro. */
   onSubmit: (payload: LotePayload) => Promise<void>;
+  /** Datas do evento e dos outros lotes: limitam o calendário e geram os atalhos de data. */
+  contexto?: ContextoDatasLote;
+}
+
+function AtalhosData({
+  rotulo,
+  atalhos,
+  atual,
+  disabled,
+  onEscolher,
+}: {
+  rotulo: string;
+  atalhos: readonly AtalhoData[];
+  atual: string;
+  disabled: boolean;
+  onEscolher: (valor: string) => void;
+}) {
+  if (atalhos.length === 0) return null;
+  return (
+    <div role="group" aria-label={rotulo} className="flex flex-wrap gap-1.5">
+      {atalhos.map((atalho) => (
+        <button
+          key={atalho.rotulo}
+          type="button"
+          disabled={disabled}
+          aria-pressed={atual === atalho.valor}
+          onClick={() => onEscolher(atalho.valor)}
+          className="h-7 cursor-pointer rounded-full border border-hubee-400 px-2.5 text-xs font-semibold text-hubee-800 outline-none hover:bg-hubee-100 focus-visible:ring-3 focus-visible:ring-hubee-500/40 disabled:cursor-not-allowed disabled:opacity-50 aria-pressed:bg-hubee-800 aria-pressed:text-hubee-50 dark:border-hubee-400/50 dark:text-hubee-50 dark:hover:bg-hubee-50/10 dark:aria-pressed:bg-hubee-400 dark:aria-pressed:text-hubee-800"
+        >
+          {atalho.rotulo}
+        </button>
+      ))}
+    </div>
+  );
 }
 
 const DESCRICAO_DICA: Record<ModalidadeLote, string> = {
@@ -83,11 +126,13 @@ function toFormValues(lote: LoteIngresso | null, sugestao: LoteSugerido | null):
 }
 
 /** Modal com o formulário de criação e edição de lote, validado pelo schema Zod. */
-export function LoteFormModal({ open, onOpenChange, lote, sugestao = null, onSubmit }: LoteFormModalProps) {
+export function LoteFormModal({ open, onOpenChange, lote, sugestao = null, onSubmit, contexto }: LoteFormModalProps) {
   const formId = useId();
   const edicao = lote !== null;
   const vendidos = lote ? getVendidos(lote) : 0;
-  const schema = useMemo(() => buildTicketTypeSchema(vendidos), [vendidos]);
+  const fimEvento = contexto?.fimEvento ?? null;
+  const schema = useMemo(() => buildTicketTypeSchema(vendidos, fimEvento), [vendidos, fimEvento]);
+  const [fimAjustadoPara, setFimAjustadoPara] = useState<string | null>(null);
 
   const {
     control,
@@ -95,7 +140,9 @@ export function LoteFormModal({ open, onOpenChange, lote, sugestao = null, onSub
     handleSubmit,
     reset,
     setError,
-    formState: { errors, isSubmitting },
+    setValue,
+    getValues,
+    formState: { errors, isSubmitting, isSubmitted },
   } = useForm<TicketTypeFormInputs, unknown, TicketTypeFormValues>({
     resolver: zodResolver(schema),
     mode: "onSubmit",
@@ -110,10 +157,31 @@ export function LoteFormModal({ open, onOpenChange, lote, sugestao = null, onSub
     reset(toFormValues(lote, sugestao));
   }, [open, lote, sugestao, reset]);
 
-  const [batch, salesStartDate, modality, description] = useWatch({
+  const [batch, salesStartDate, salesEndDate, modality, description] = useWatch({
     control,
-    name: ["batch", "salesStartDate", "modality", "description"],
+    name: ["batch", "salesStartDate", "salesEndDate", "modality", "description"],
   });
+
+  const loteId = lote?.id ?? null;
+  const limiteFim = limiteFimVendas(contexto);
+  const atalhosInicio = useMemo(() => atalhosInicioVendas(contexto, loteId), [contexto, loteId]);
+  const atalhosFim = useMemo(() => atalhosFimVendas(salesStartDate, contexto), [salesStartDate, contexto]);
+  const duracao = descreverDuracao(salesStartDate, salesEndDate);
+
+  function alterarInicio(valor: string) {
+    const { salesStartDate: anterior, salesEndDate: fim } = getValues();
+    setValue("salesStartDate", valor, { shouldDirty: true, shouldValidate: isSubmitted });
+    const ajustado = ajustarFimAoInicio(valor, anterior, fim, contexto);
+    if (ajustado !== fim) {
+      setValue("salesEndDate", ajustado, { shouldDirty: true, shouldValidate: isSubmitted });
+      setFimAjustadoPara(ajustado);
+    }
+  }
+
+  function alterarFim(valor: string) {
+    setValue("salesEndDate", valor, { shouldDirty: true, shouldValidate: isSubmitted });
+    setFimAjustadoPara(null);
+  }
 
   async function enviar(values: TicketTypeFormValues) {
     try {
@@ -294,50 +362,78 @@ export function LoteFormModal({ open, onOpenChange, lote, sugestao = null, onSub
           </div>
 
           <div className="grid gap-4 sm:col-span-2 sm:grid-cols-2">
-            <AuthField
-              id="lote-inicio-vendas"
-              label="Início das vendas"
-              labelClassName={labelClassName}
-              error={startError}
-            >
-              <Controller
-                control={control}
-                name="salesStartDate"
-                render={({ field }) => (
-                  <DateTimePicker
-                    {...fieldA11y("lote-inicio-vendas", startError)}
-                    clearable
-                    value={field.value}
-                    onChange={field.onChange}
-                    onBlur={field.onBlur}
-                    disabled={isSubmitting}
-                  />
-                )}
+            <div className="flex min-w-0 flex-col gap-2">
+              <AuthField
+                id="lote-inicio-vendas"
+                label="Início das vendas"
+                labelClassName={labelClassName}
+                error={startError}
+              >
+                <Controller
+                  control={control}
+                  name="salesStartDate"
+                  render={({ field }) => (
+                    <DateTimePicker
+                      {...fieldA11y("lote-inicio-vendas", startError)}
+                      clearable
+                      maximo={limiteFim || undefined}
+                      value={field.value}
+                      onChange={alterarInicio}
+                      onBlur={field.onBlur}
+                      disabled={isSubmitting}
+                    />
+                  )}
+                />
+              </AuthField>
+              <AtalhosData
+                rotulo="Atalhos para o início das vendas"
+                atalhos={atalhosInicio}
+                atual={salesStartDate}
+                disabled={isSubmitting}
+                onEscolher={alterarInicio}
               />
-            </AuthField>
+            </div>
 
-            <AuthField
-              id="lote-fim-vendas"
-              label="Fim das vendas"
-              labelClassName={labelClassName}
-              error={endError}
-            >
-              <Controller
-                control={control}
-                name="salesEndDate"
-                render={({ field }) => (
-                  <DateTimePicker
-                    {...fieldA11y("lote-fim-vendas", endError)}
-                    clearable
-                    mesInicial={salesStartDate}
-                    value={field.value}
-                    onChange={field.onChange}
-                    onBlur={field.onBlur}
-                    disabled={isSubmitting}
-                  />
-                )}
+            <div className="flex min-w-0 flex-col gap-2">
+              <AuthField
+                id="lote-fim-vendas"
+                label="Fim das vendas"
+                labelClassName={labelClassName}
+                error={endError}
+                description={
+                  duracao ? (
+                    <span aria-live="polite" className={hintClassName}>
+                      {fimAjustadoPara === salesEndDate ? `Ajustado para ficar depois do início. ${duracao}` : duracao}
+                    </span>
+                  ) : undefined
+                }
+              >
+                <Controller
+                  control={control}
+                  name="salesEndDate"
+                  render={({ field }) => (
+                    <DateTimePicker
+                      {...fieldA11y("lote-fim-vendas", endError)}
+                      clearable
+                      mesInicial={salesStartDate}
+                      minimo={salesStartDate || undefined}
+                      maximo={limiteFim || undefined}
+                      value={field.value}
+                      onChange={alterarFim}
+                      onBlur={field.onBlur}
+                      disabled={isSubmitting}
+                    />
+                  )}
+                />
+              </AuthField>
+              <AtalhosData
+                rotulo="Atalhos para o fim das vendas"
+                atalhos={atalhosFim}
+                atual={salesEndDate}
+                disabled={isSubmitting}
+                onEscolher={alterarFim}
               />
-            </AuthField>
+            </div>
           </div>
         </fieldset>
 

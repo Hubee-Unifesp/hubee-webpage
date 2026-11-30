@@ -75,6 +75,8 @@ export const checkoutSchema = z
         error: "Informe um telefone válido com DDD.",
       },
     ),
+    requireProfileCpf: z.boolean(),
+    profileCpf: z.string(),
     requireBirthDate: z.boolean(),
     birthDate: z.string(),
     paymentMethod: z.enum(paymentMethods),
@@ -85,6 +87,15 @@ export const checkoutSchema = z
     acceptTerms: z.boolean().refine((value) => value === true, {
       error: "Você precisa aceitar os Termos de Uso e a Política de Cancelamento.",
     }),
+  })
+  .superRefine((data, ctx) => {
+    if (!data.requireProfileCpf) return;
+    const cpf = onlyDigits(data.profileCpf);
+    if (cpf.length !== 11) {
+      ctx.addIssue({ code: "custom", path: ["profileCpf"], message: "Informe um CPF válido com 11 dígitos." });
+    } else if (!isValidCpf(cpf)) {
+      ctx.addIssue({ code: "custom", path: ["profileCpf"], message: "CPF inválido." });
+    }
   })
   .superRefine((data, ctx) => {
     if (!data.requireBirthDate) return;

@@ -8,6 +8,7 @@ import type { LoteSugerido } from "@/lib/lotes-sugeridos";
 import type { LotePayload } from "@/types/lote-ingresso";
 import { botaoSecundarioClassName, hintClassName } from "../editor/estilos";
 import { MODALIDADE_LABEL } from "./lotes.data";
+import type { ContextoDatasLote } from "./lote-datas";
 import { LoteFormModal } from "./lote-form-modal";
 
 interface LotesSugeridosProps {
@@ -16,6 +17,7 @@ interface LotesSugeridosProps {
   onCriar: (payload: LotePayload) => Promise<void>;
   /** Tira a sugestão da lista, depois de criada ou descartada. */
   onResolver: (sugestao: LoteSugerido) => void;
+  contextoDatas?: ContextoDatasLote;
 }
 
 function descreverSugestao(sugestao: LoteSugerido): string {
@@ -41,7 +43,7 @@ function camposFaltando(sugestao: LoteSugerido): string[] {
  * Lotes que o assistente sugeriu para o evento recém-criado. Nada é criado sozinho: cada sugestão
  * abre o formulário de lote já preenchido, para o organizador revisar, completar e confirmar.
  */
-export function LotesSugeridos({ sugestoes, onCriar, onResolver }: LotesSugeridosProps) {
+export function LotesSugeridos({ sugestoes, onCriar, onResolver, contextoDatas }: LotesSugeridosProps) {
   const toast = useToast();
   const [emRevisao, setEmRevisao] = useState<LoteSugerido | null>(null);
 
@@ -122,6 +124,7 @@ export function LotesSugeridos({ sugestoes, onCriar, onResolver }: LotesSugerido
         lote={null}
         sugestao={emRevisao}
         onSubmit={confirmar}
+        contexto={contextoDatas}
       />
     </section>
   );

@@ -94,8 +94,7 @@ export function EventoEditor({ eventoId, etapaInicial = "dados", fluxoCriacao = 
     publicar,
     cancelar,
     criarLote,
-    editarLote,
-    excluirLote,
+    sincronizarLotes,
   } = useEventoEditor(eventoId);
   const versaoLotes = evento?.lotes.map((lote) => `${lote.id}:${lote.price}:${lote.quantity}`).join("|") ?? "";
   const resumoPlanejamento = useResumoPlanejamento(evento?.id ?? null, versaoLotes);
@@ -307,8 +306,7 @@ export function EventoEditor({ eventoId, etapaInicial = "dados", fluxoCriacao = 
           evento={evento}
           somenteLeitura={somenteLeitura}
           onCriarLote={criarLote}
-          onEditarLote={editarLote}
-          onExcluirLote={excluirLote}
+          onLotesChange={sincronizarLotes}
           lotesSugeridos={lotesSugeridos}
           onResolverLoteSugerido={handleResolverLoteSugerido}
           resumoPlanejamento={resumoPlanejamento}

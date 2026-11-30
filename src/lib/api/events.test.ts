@@ -25,6 +25,7 @@ import {
   toAgeRating,
   toCategory,
   toTicketModality,
+  toTicketSaleStatus,
   type EventSummary,
 } from "./events";
 import type {
@@ -170,7 +171,11 @@ describe("getEventById", () => {
           modality: "inteira",
           description: null,
           soldOut: true,
+          saleStatus: "sold-out",
+          salesStartDate: null,
           available: null,
+          batchName: null,
+          batchState: null,
         },
         {
           id: "a1b2c3d4-0002-4a5b-8c6d-7e8f9a0b1c2d",
@@ -179,7 +184,11 @@ describe("getEventById", () => {
           modality: "inteira",
           description: null,
           soldOut: false,
+          saleStatus: "on-sale",
+          salesStartDate: null,
           available: null,
+          batchName: null,
+          batchState: null,
         },
       ],
     });
@@ -269,8 +278,8 @@ describe("getEventById", () => {
     const result = await getEventById(EVENT_ID);
 
     expect(result?.ticketTypes).toEqual([
-      { id: "lote-1", batch: "1º Lote", price: 60, modality: "inteira", description: null, soldOut: true, available: 0 },
-      { id: "lote-2", batch: "2º Lote", price: 80, modality: "inteira", description: null, soldOut: false, available: 7 },
+      { id: "lote-1", batch: "1º Lote", price: 60, modality: "inteira", description: null, soldOut: true, saleStatus: "sold-out", salesStartDate: null, available: 0, batchName: null, batchState: null },
+      { id: "lote-2", batch: "2º Lote", price: 80, modality: "inteira", description: null, soldOut: false, saleStatus: "on-sale", salesStartDate: null, available: 7, batchName: null, batchState: null },
     ]);
   });
 
@@ -564,6 +573,25 @@ describe("searchEvents sem eventos encerrados", () => {
   });
 });
 
+describe("toTicketSaleStatus", () => {
+  const now = new Date("2026-11-30T12:00:00.000Z");
+
+  it("segue o onSale da API, que libera um lote por vez em cada modalidade", () => {
+    expect(toTicketSaleStatus({ onSale: true }, false, now)).toBe("on-sale");
+    expect(toTicketSaleStatus({ onSale: false }, false, now)).toBe("upcoming");
+  });
+
+  it("esgotado e encerrado vencem o onSale", () => {
+    expect(toTicketSaleStatus({ onSale: false }, true, now)).toBe("sold-out");
+    expect(toTicketSaleStatus({ onSale: false, salesEndDate: "2026-11-29T12:00:00.000Z" }, false, now)).toBe("closed");
+  });
+
+  it("sem onSale, usa a janela de vendas do lote", () => {
+    expect(toTicketSaleStatus({ salesStartDate: "2026-12-01T12:00:00.000Z" }, false, now)).toBe("upcoming");
+    expect(toTicketSaleStatus({}, false, now)).toBe("on-sale");
+  });
+});
+
 describe("helpers de eventos e filtros", () => {
   it("normaliza categorias legadas em texto livre", () => {
     expect(toCategory("Música")).toBe("shows");
@@ -572,12 +600,12 @@ describe("helpers de eventos e filtros", () => {
     expect(toCategory("Campeonato")).toBe("esportes");
   });
 
-  it("resolve a modalidade do lote pela API ou pelo nome do lote", () => {
+  it("usa a modalidade da API e só cai no nome do lote quando ela não vem", () => {
     expect(toTicketModality("vip", "Camarote")).toBe("vip");
-    expect(toTicketModality("inteira", "1º Lote - Meia")).toBe("meia");
+    expect(toTicketModality("inteira", "1º Lote - Meia")).toBe("inteira");
+    expect(toTicketModality(undefined, "1º Lote - Meia")).toBe("meia");
     expect(toTicketModality(undefined, "Lote VIP")).toBe("vip");
-    expect(toTicketModality("inteira", "Lote Promocional")).toBe("inteira");
-    expect(toTicketModality("inteira", "Lote Meiatarde")).toBe("inteira");
+    expect(toTicketModality(undefined, "Lote Meiatarde")).toBe("inteira");
   });
 
   it("normaliza categorias e classificacoes indicativas", () => {

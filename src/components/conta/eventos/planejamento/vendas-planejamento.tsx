@@ -6,6 +6,7 @@ import { cn } from "@/lib/utils";
 import type { LoteIngresso, LotePayload } from "@/types/lote-ingresso";
 import type { StatusEvento } from "@/types/organizacao";
 import type { LotePlanejamento } from "@/types/planejamento";
+import type { ContextoDatasLote } from "../lotes/lote-datas";
 import { CoberturaLotes } from "./cobertura-lotes";
 import { botaoPrimarioClassName, painelClassName, textoSecundarioClassName } from "./estilos";
 import { formatarMoeda, formatarNumero } from "./planejamento.data";
@@ -20,6 +21,7 @@ interface VendasPlanejamentoProps {
   itensDespesa: number;
   publicoEsperado: number | null;
   onCriarLote?: (payload: LotePayload) => Promise<void>;
+  contextoDatas?: ContextoDatasLote;
   className?: string;
 }
 
@@ -42,6 +44,7 @@ export function VendasPlanejamento({
   itensDespesa,
   publicoEsperado,
   onCriarLote,
+  contextoDatas,
   className,
 }: VendasPlanejamentoProps) {
   const vendas = resumirVendas(lotesVenda);
@@ -133,6 +136,7 @@ export function VendasPlanejamento({
           estado={{ status: "pronto", resumo: { publicoEsperado, despesaTotal, itensDespesa, lotes: [...lotes] } }}
           onCriarLote={onCriarLote}
           dentroDoPlanejamento
+          contextoDatas={contextoDatas}
           className="shadow-none"
         />
       )}
