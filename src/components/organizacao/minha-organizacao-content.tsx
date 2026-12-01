@@ -18,6 +18,7 @@ import {
   ShieldCheck,
   Sparkles,
 } from "lucide-react";
+import { EscolherCriacaoModal } from "@/components/conta/eventos/escolher-criacao-modal";
 import { OrganizacaoForm } from "@/components/conta/organizacao/organizacao-form";
 import { ListMessage } from "@/components/home/events/list-states";
 import { Button } from "@/components/ui/button";
@@ -102,6 +103,7 @@ export function MinhaOrganizacaoContent() {
   const [detalhesState, setDetalhesState] = useState<DetalhesFetchState | null>(null);
   const [detalhesAttempt, setDetalhesAttempt] = useState(0);
   const [modoPainel, setModoPainel] = useState<ModoPainel>("visualizar");
+  const [escolhendoCriacao, setEscolhendoCriacao] = useState(false);
 
   const dadosSectionRef = useRef<HTMLElement>(null);
 
@@ -346,13 +348,15 @@ export function MinhaOrganizacaoContent() {
                 </button>
               </>
             ) : podeCriarEvento ? (
-              <Link
-                href="/meus-eventos/novo"
-                className="inline-flex h-13 items-center gap-2.5 rounded-full bg-hubee-400 px-7 text-base font-semibold text-hubee-900 transition-[background-color,transform] hover:bg-hubee-300 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-hubee-400/50 active:scale-[0.97]"
+              <button
+                type="button"
+                aria-haspopup="dialog"
+                onClick={() => setEscolhendoCriacao(true)}
+                className="inline-flex h-13 cursor-pointer items-center gap-2.5 rounded-full bg-hubee-400 px-7 text-base font-semibold text-hubee-900 transition-[background-color,transform] hover:bg-hubee-300 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-hubee-400/50 active:scale-[0.97]"
               >
                 <Sparkles aria-hidden="true" className="size-4" />
                 Criar evento
-              </Link>
+              </button>
             ) : (
               <Link
                 href="/meus-eventos"
@@ -363,14 +367,16 @@ export function MinhaOrganizacaoContent() {
               </Link>
             )}
 
-            {podeCriarEvento && (
-              <Link
-                href="/meus-eventos/novo"
-                className="inline-flex h-13 items-center gap-2 rounded-full px-3 text-base font-semibold text-hubee-50 transition-colors hover:text-hubee-400 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-hubee-400/50"
+            {podeEditarOrg && podeCriarEvento && (
+              <button
+                type="button"
+                aria-haspopup="dialog"
+                onClick={() => setEscolhendoCriacao(true)}
+                className="inline-flex h-13 cursor-pointer items-center gap-2 rounded-full px-3 text-base font-semibold text-hubee-50 transition-colors hover:text-hubee-400 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-hubee-400/50"
               >
                 <Plus aria-hidden="true" className="size-4" />
                 Novo evento
-              </Link>
+              </button>
             )}
           </div>
         </div>
@@ -589,9 +595,14 @@ export function MinhaOrganizacaoContent() {
         status={eventosStatus}
         papel={organizacaoAtiva.papel}
         organizacaoNome={nomeAtual}
+        onCriarEvento={() => setEscolhendoCriacao(true)}
         onRetry={retryEventos}
         onEventoAlterado={recarregarEventos}
       />
+
+      {podeCriarEvento && (
+        <EscolherCriacaoModal open={escolhendoCriacao} onOpenChange={setEscolhendoCriacao} />
+      )}
     </>
   );
 }
