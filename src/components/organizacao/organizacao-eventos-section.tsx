@@ -81,6 +81,7 @@ interface OrganizacaoEventosSectionProps {
   status: "loading" | "ok" | "error";
   papel: PapelOrganizador;
   organizacaoNome?: string;
+  onCriarEvento: () => void;
   onRetry: () => void;
   onEventoAlterado: () => void;
 }
@@ -94,6 +95,7 @@ export function OrganizacaoEventosSection({
   status,
   papel,
   organizacaoNome,
+  onCriarEvento,
   onRetry,
   onEventoAlterado,
 }: OrganizacaoEventosSectionProps) {
@@ -127,13 +129,13 @@ export function OrganizacaoEventosSection({
           <div className="flex flex-wrap items-center gap-2.5">
             {podeCriar && (
               <Button
-                asChild
-                className="h-10 rounded-full bg-hubee-400 px-5 text-sm font-semibold text-hubee-900 hover:bg-hubee-300 focus-visible:ring-hubee-400"
+                type="button"
+                aria-haspopup="dialog"
+                onClick={onCriarEvento}
+                className="h-10 cursor-pointer rounded-full bg-hubee-400 px-5 text-sm font-semibold text-hubee-900 hover:bg-hubee-300 focus-visible:ring-hubee-400"
               >
-                <Link href="/meus-eventos/novo">
-                  <Plus aria-hidden="true" className="size-4" />
-                  Criar evento
-                </Link>
+                <Plus aria-hidden="true" className="size-4" />
+                Criar evento
               </Button>
             )}
             <Button
@@ -187,13 +189,13 @@ export function OrganizacaoEventosSection({
 
             {podeCriar && (
               <Button
-                asChild
-                className="h-11 shrink-0 rounded-full bg-hubee-800 px-6 text-sm font-semibold text-hubee-50 hover:bg-hubee-900 dark:bg-hubee-400 dark:text-hubee-900 dark:hover:bg-hubee-300"
+                type="button"
+                aria-haspopup="dialog"
+                onClick={onCriarEvento}
+                className="h-11 shrink-0 cursor-pointer rounded-full bg-hubee-800 px-6 text-sm font-semibold text-hubee-50 hover:bg-hubee-900 dark:bg-hubee-400 dark:text-hubee-900 dark:hover:bg-hubee-300"
               >
-                <Link href="/meus-eventos/novo">
-                  <Sparkles aria-hidden="true" className="size-4" />
-                  Criar primeiro evento
-                </Link>
+                <Sparkles aria-hidden="true" className="size-4" />
+                Criar primeiro evento
               </Button>
             )}
           </div>

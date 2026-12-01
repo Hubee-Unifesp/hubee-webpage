@@ -13,10 +13,14 @@ describe("validarLoteEvento", () => {
 });
 
 describe("validarCategoria", () => {
-  it("lê preço em reais e quantidade inteira", () => {
+  it("lê preço em reais, aceita 0 (gratuito) e quantidade inteira", () => {
     expect(validarCategoria({ modalidade: "meia", preco: "40,50", quantidade: "200", descricao: "  Leve a carteirinha  " })).toEqual({
       erros: {},
       payload: { modality: "meia", price: 40.5, quantity: 200, description: "Leve a carteirinha" },
+    });
+    expect(validarCategoria({ modalidade: "inteira", preco: "0", quantidade: "100", descricao: "" })).toEqual({
+      erros: {},
+      payload: { modality: "inteira", price: 0, quantity: 100, description: null },
     });
   });
 
